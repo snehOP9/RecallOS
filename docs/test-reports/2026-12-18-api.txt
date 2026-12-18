@@ -1,0 +1,36 @@
+Command node --test api.test.ts on Windows, Node v26.13.1, npm 11.20.0
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3291.17ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (469.2093ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (288.1072ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (287.4272ms)
+✖ AUT expired session and RATE authentication cap (831.1479ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5984.0209
+
+✖ failing tests:
+
+test at api.test.ts:84:1
+✖ AUT expired session and RATE authentication cap (831.1479ms)
+  AssertionError [ERR_ASSERTION]: login 
+  
+  200 !== 429
+  
+      at Object.call (file:///C:/Users/snehr/RecallOS/api.test.ts:15:9)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///C:/Users/snehr/RecallOS/api.test.ts:89:2)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 429,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+Exit 1. NOT RUN suites listed in docs/TESTING.md

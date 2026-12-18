@@ -1,0 +1,84 @@
+node --test core.test.ts / v26.13.1 / Windows
+TAP version 13
+# Subtest: ING-1 parser and retrieval preserve page 84 of 100
+ok 1 - ING-1 parser and retrieval preserve page 84 of 100
+  ---
+  duration_ms: 685.299
+  type: 'test'
+  ...
+# Subtest: ING-2,6 reject corrupt and disguised PDFs
+ok 2 - ING-2,6 reject corrupt and disguised PDFs
+  ---
+  duration_ms: 2.9412
+  type: 'test'
+  ...
+# Subtest: ING-3 reject 10000-entry ZIP and nested archives
+ok 3 - ING-3 reject 10000-entry ZIP and nested archives
+  ---
+  duration_ms: 36.2743
+  type: 'test'
+  ...
+# Subtest: Word heading and inline formatting
+ok 4 - Word heading and inline formatting
+  ---
+  duration_ms: 4.4597
+  type: 'test'
+  ...
+# Subtest: CHK-1,2 nested paths, continuous input and token limit
+ok 5 - CHK-1,2 nested paths, continuous input and token limit
+  ---
+  duration_ms: 2.0313
+  type: 'test'
+  ...
+# Subtest: CHK-3 CSV headers repeat
+ok 6 - CHK-3 CSV headers repeat
+  ---
+  duration_ms: 4.8041
+  type: 'test'
+  ...
+# Subtest: UPL reject binary, path, invalid UTF-8, oversized input
+ok 7 - UPL reject binary, path, invalid UTF-8, oversized input
+  ---
+  duration_ms: 0.4168
+  type: 'test'
+  ...
+# Subtest: SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS
+ok 8 - SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS
+  ---
+  duration_ms: 15.6911
+  type: 'test'
+  ...
+# Subtest: INJ literal source data across 56 document and HTML pairs
+ok 9 - INJ literal source data across 56 document and HTML pairs
+  ---
+  duration_ms: 8.8379
+  type: 'test'
+  ...
+# Subtest: Conflicting sources remain visible with separate citations
+ok 10 - Conflicting sources remain visible with separate citations
+  ---
+  duration_ms: 0.4227
+  type: 'test'
+  ...
+# Subtest: AI-3 absent topic has no evidence
+ok 11 - AI-3 absent topic has no evidence
+  ---
+  duration_ms: 0.1917
+  type: 'test'
+  ...
+# Subtest: SSRF pinned lookup, redirect recheck, response cap and deadline
+ok 12 - SSRF pinned lookup, redirect recheck, response cap and deadline
+  ---
+  duration_ms: 41.6787
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1452.254
+Exit 0. NOT RUN live AI and public web fetch.

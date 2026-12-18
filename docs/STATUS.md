@@ -1,0 +1,25 @@
+﻿# RecallOS • 2026-12-18
+
+F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-eval.txt](test-reports/2026-12-18-eval.txt). TESTED is limited to the named capability. See [limitations](LIMITATIONS.md) and [outstanding suites](TESTING.md).
+
+| Capability | Status | Evidence and boundary |
+|---|---|---|
+| Clean install, typecheck, lint, audit | TESTED | F |
+| Responsive interface and accessibility | PARTIAL | F, desktop journeys and Today widths only |
+| Accounts and workspaces | PARTIAL | F, local password and ownership only |
+| Local restart and account purge | TESTED | F |
+| Authorization and security | PARTIAL | F, selected RLS, CSRF, upload, injection and SSRF cases, no member matrix |
+| PDF, DOCX, CSV, Markdown, TXT and notes | PARTIAL | F, reduced limits, no resilient jobs |
+| Web ingestion | PARTIAL | F, simulated network only |
+| Local hybrid ranking and abstention | TESTED | F and E |
+| PDF citation inspection and source deletion | TESTED | F |
+| Answers and history | PARTIAL | F, independent extractive turns only |
+| Synthetic evaluation and ablations | TESTED | E, template benchmark only |
+| Preferences | PARTIAL | F, explicit approval and display only |
+| Tasks and Today | PARTIAL | F, limited deadline rules and no generated briefing |
+| Graph and timeline | PARTIAL | F, term-based links, no temporal reconstruction |
+| Cards | PARTIAL | F, fixed intervals |
+| Local collection links and revocation | TESTED | F |
+| Export and import | PARTIAL | F, document and preference restoration only |
+| Promises, advanced insights and integrations | PLANNED | No adapters or complete workflows |
+| Hosted deployment | PLANNED | See DEPLOY.md |

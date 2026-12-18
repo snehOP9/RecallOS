@@ -1,0 +1,16 @@
+{
+  "version": "1",
+  "seed": 2471,
+  "thresholds": [0.5, 0.25, 0.75],
+  "bootstrap": 1000,
+  "runs":
+    [
+      ["hybrid", 500],
+      ["vector", 500],
+      ["lexical", 500],
+      ["rerank", 500],
+      ["bare", 500],
+      ["hybrid", 300],
+      ["hybrid", 800],
+    ],
+}

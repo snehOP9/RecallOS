@@ -1,0 +1,2 @@
+﻿# Limits
+One loopback process permits 180 POSTs and 12 authentication attempts per fixed minute globally. Request cap 4,300,000 bytes. Files up to 3 MiB, notes 200,000 characters, 100 documents per workspace, indexed JSON under five million characters per document. Two file workers at a time, each with a 30 second deadline. URL access has a ten second deadline and 5 MiB limit. Guest GET requests and total database growth lack quotas. Stop the local process to disable processing and links. No inference billing, sync jobs or remote cost controls.

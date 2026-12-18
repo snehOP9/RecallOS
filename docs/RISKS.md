@@ -1,0 +1,15 @@
+﻿# Risk register
+
+Review before public access, schema changes or provider activation. Mitigations are proposed controls. Check [status](STATUS.md) and saved reports for actual coverage.
+
+| Priority | Exposure and early warning                                                      | Response and verification                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Critical | Account crossover if workspace context leaks through a reused connection        | Scope identity and workspace per transaction. Alternate two sessions under load and probe known document IDs including after rollback. Block release on any crossover. |
+| Critical | URL imports reach private resources through redirects or DNS changes            | Pin validated addresses, deny nonpublic destinations, restrict outbound traffic at the network layer and regression-test redirects before public exposure.             |
+| High     | Compromised host or copied database exposes private archive                     | Restrict filesystem permissions, use encrypted volumes and keep backups out of version control. Test restoration and explain what account purge leaves in backups.     |
+| High     | Malformed PDFs or nested archives exhaust CPU or memory                         | Enforce decompressed byte and entry limits. Isolate parsers under hard memory and time budgets. Track failures without recording source text.                          |
+| High     | Retrieval finds plausible but irrelevant passages or malicious instructions     | Keep passages inert, require source inspection and test abstention, poisoning and conflicting revisions. Block automated actions.                                      |
+| High     | Local database durability assumptions fail on multi-instance or ephemeral hosts | Require durable shared storage, migration tests and restore drills before deployment. Track restart data loss and lock contention.                                     |
+| Medium   | Users interpret a suggestion or stale commitment as confirmed                   | Show evidence dates and review state. Test with a later reversal and a completed task.                                                                                 |
+| Medium   | Repeated full archive responses exhaust bandwidth and reveal unnecessary data   | Paginate summaries and fetch passages on demand. Measure byte distributions against [cost assumptions](COST.md) before a pilot.                                        |
+| Medium   | Free quotas or provider data terms change                                       | Keep remote calls disabled pending consent, budget enforcement and re-verification. Record provider changes and recalculate estimates before activation.               |

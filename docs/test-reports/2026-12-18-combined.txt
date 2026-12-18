@@ -1,0 +1,605 @@
+Command npm.cmd run check on Windows, Node v26.13.1, npm 11.20.0
+
+> recallos@1.0.0 check
+> tsc && biome lint server.ts public/app.js && npm test
+
+npm.cmd : public\app.js:67:30 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+At line:1 char:1
++ npm.cmd run check 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (public\app.js:6...━━━━━━━━━━━━━━━:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+  i Template literals are preferred over string concatenation.
+  
+    65 │ const form = (action, fields, submit) =>
+    66 │ 	`<form data-action="${action}">${fields}<button class="primary">${submit}</button></form>`;
+  > 67 │ const add = button("ingest", icon("add") + "Add source", "primary");
+       │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    68 │ const create = (k, title) =>
+    69 │ 	button("create", icon("add") + title, "primary", k);
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+     65  65 │   const form = (action, fields, submit) =>
+     66  66 │   	`<form data-action="${action}">${fields}<button class="primary">${submit}</button></form>`;
+     67     │ - const·add·=·button("ingest",·icon("add")·+·"Add·source",·"primary");
+         67 │ + const·add·=·button("ingest",·`${icon("add")}Add·source`,·"primary");
+     68  68 │   const create = (k, title) =>
+     69  69 │   	button("create", icon("add") + title, "primary", k);
+  
+
+public\app.js:88:38 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    86 │ 	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br> 
+Connected.<br><em>Remembered.<br> Alive.</em></h2></aside>
+    87 │  <div class="corner">${theme}</div><div class="auth"><div class="eyebrow">Personal archive</div><h1>${signup 
+? "Start your archive" : "Welcome back"}</h1><p class="muted">${signup ? "Keep your notes and documents together. Ask 
+questions and follow answers back to the page." : "Sign in to open your workspace."}</p>
+  > 88 │  ${form(signup ? "signup" : "login", field("email", "Email", "email", 254) + `<label>Password${signup ? " · 
+12 characters minimum" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" 
+name="password" required minlength="12" maxlength="128"></label>`, action)}
+       │                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    89 │  <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", 
+signup ? "Sign in" : "Create account", "flat")}</div><div class="alert" role="alert"></div></div></main>`;
+    90 │ }
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+     86  86 │   	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br> 
+Connected.<br><em>Remembered.<br> Alive.</em></h2></aside>
+     87  87 │    <div class="corner">${theme}</div><div class="auth"><div class="eyebrow">Personal 
+archive</div><h1>${signup ? "Start your archive" : "Welcome back"}</h1><p class="muted">${signup ? "Keep your notes 
+and documents together. Ask questions and follow answers back to the page." : "Sign in to open your workspace."}</p>
+     88     │ - ·${form(signup·?·"signup"·:·"login",·field("email",·"Email",·"email",·254)·+·`<label>Password${signup·?
+·"···12·characters·minimum"·:·""}<input·type="password"·autocomplete="${signup·?·"new"·:·"current"}-password"·name="pas
+sword"·required·minlength="12"·maxlength="128"></label>`,·action)}
+         88 │ + ·${form(signup·?·"signup"·:·"login",·`${field("email",·"Email",·"email",·254)}<label>Password${signup·?
+·"···12·characters·minimum"·:·""}<input·type="password"·autocomplete="${signup·?·"new"·:·"current"}-password"·name="pas
+sword"·required·minlength="12"·maxlength="128"></label>`,·action)}
+     89  89 │    <div class="flex"><small>${signup ? "Already have an account?" : "New to 
+RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}</div><div class="alert" 
+role="alert"></div></div></main>`;
+     90  90 │   }
+  
+
+public\app.js:94:56 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    92 │ 	const { id, title, status, kind, body } = x;
+    93 │ 	const update = (s, t) =>
+  > 94 │ 		button("update", t, s === "active" ? "primary" : "", id + "|" + s);
+       │ 		                                                     ^^^^^^^^^^^^
+    95 │ 	const content = ["edge", "collection"].includes(kind)
+    96 │ 		? ids(x)
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+     92  92 │     const { id, title, status, kind, body } = x;
+     93  93 │     const update = (s, t) =>
+     94     │ - → → button("update",·t,·s·===·"active"·?·"primary"·:·"",·id·+·"|"·+·s);
+         94 │ + → → button("update",·t,·s·===·"active"·?·"primary"·:·"",·`${id}|${s}`);
+     95  95 │     const content = ["edge", "collection"].includes(kind)
+     96  96 │       ? ids(x)
+  
+
+public\app.js:104:209 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    102 │ 				? e(body)
+    103 │ 				: "";
+  > 104 │ 	return `<div class="row"><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), 
+"link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${e(status)}${kind === "doc" ? " · v" + 
+e(body.version) : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
+        │ 	                                                                                                            
+                                                                                                   
+^^^^^^^^^^^^^^^^^^^^^^^^
+    105 │  ${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div class="flex">${update("again", 
+"Again")}${update("easy", "Easy")}</div></details>` : ""}
+    106 │  ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : 
+"Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "memory" ? 
+update("pending", "Pause") : ""}
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    102 102 │           ? e(body)
+    103 103 │           : "";
+    104     │ - → return·`<div·class="row"><div·class="grow">${["doc",·"chat"].includes(kind)·?·button("open",·e(title)
+,·"link",·id)·:·`<strong>${e(title)}</strong>`}<small>${date(x.created)}···${e(status)}${kind·===·"doc"·?·"···v"·+·e(bo
+dy.version)·:·""}</small>${content·?·`<div·class="flex·muted">${content}</div>`·:·""}</div>
+        104 │ + → return·`<div·class="row"><div·class="grow">${["doc",·"chat"].includes(kind)·?·button("open",·e(title)
+,·"link",·id)·:·`<strong>${e(title)}</strong>`}<small>${date(x.created)}···${e(status)}${kind·===·"doc"·?·`···v${e(body
+.version)}`·:·""}</small>${content·?·`<div·class="flex·muted">${content}</div>`·:·""}</div>
+    105 105 │    ${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div 
+class="flex">${update("again", "Again")}${update("easy", "Easy")}</div></details>` : ""}
+    106 106 │    ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : 
+"Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "memory" ? 
+update("pending", "Pause") : ""}
+  
+
+public\app.js:131:409 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    129 │ 		return [180 + 140 * Math.cos(a), 180 + 140 * Math.sin(a)];
+    130 │ 	};
+  > 131 │ ...des.map((id, i) => button("open", i + 1 + ". " + e(find(id).title), "chip", id)).join("")}</div>`;
+        │                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    132 │ }
+    133 │ function sources() {
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    129 129 │       return [180 + 140 * Math.cos(a), 180 + 140 * Math.sin(a)];
+    130 130 │     };
+    131     │ - 
+...x">${nodes.map((id,·i)·=>·button("open",·i·+·1·+·".·"·+·e(find(id).title),·"chip",·id)).join("")}</d...
+        131 │ + 
+...="flex">${nodes.map((id,·i)·=>·button("open",·`${i·+·1}.·${e(find(id).title)}`,·"chip",·id)).join(""...
+    132 132 │   }
+    133 133 │   function sources() {
+  
+
+public\app.js:139:45 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    137 │ 	const matches = list("doc").filter(
+    138 │ 		(x) =>
+  > 139 │ 			(!type || x.title.toLowerCase().endsWith("." + type)) &&
+        │ 			                                         ^^^^^^^^^^
+    140 │ 			(!since || new Date(x.created).getTime() >= since) &&
+    141 │ 			(x.title.toLowerCase().includes(query) ||
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    137 137 │     const matches = list("doc").filter(
+    138 138 │       (x) =>
+    139     │ - → → → (!type·||·x.title.toLowerCase().endsWith("."·+·type))·&&
+        139 │ + → → → (!type·||·x.title.toLowerCase().endsWith(`.${type}`))·&&
+    140 140 │         (!since || new Date(x.created).getTime() >= since) &&
+    141 141 │         (x.title.toLowerCase().includes(query) ||
+  
+
+public\app.js:256:310 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    254 │ 	root.innerHTML = !state.email
+    255 │ 		? auth()
+  > 256 │ ...x">${button("palette", icon("More") + '<span class="desktop">Commands</span>', "flat", "", "Commands...
+        │                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    257 │ 	document.title = (state.email ? page : "Personal archive") + " · RecallOS";
+    258 │ 	if ($("#results")) $("#results").innerHTML = sources();
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    254 254 │     root.innerHTML = !state.email
+    255 255 │       ? auth()
+    256     │ - 
+...iv·class="flex">${button("palette",·icon("More")·+·'<span·class="desktop">Commands</span>',·"flat",·...
+        256 │ + 
+...t")}</div><div·class="flex">${button("palette",·`${icon("More")}<span·class="desktop">Commands</span...
+    257 257 │     document.title = (state.email ? page : "Personal archive") + " · RecallOS";
+    258 258 │     if ($("#results")) $("#results").innerHTML = sources();
+  
+
+server.ts:77:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    75 │  for(const d of docs.slice(0,30)){
+    76 │  const shared=[...terms(d.body.chunks[0].text)].filter(w=>words.has(w))
+  > 77 │  if(shared.length>=2)await put('edge','Shared terms • '+shared.slice(0,3).join(', 
+').slice(0,200),JSON.stringify([id,d.id]),'pending')
+       │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    78 │  }
+    79 │  const tasks=text.split(/\n|(?<=[.!?])\s+/).filter(x=>/\b(todo|deadline|must|i will|i'll|due|by 
+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(x))
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+     75  75 │    for(const d of docs.slice(0,30)){
+     76  76 │    const shared=[...terms(d.body.chunks[0].text)].filter(w=>words.has(w))
+     77     │ - ·if(shared.length>=2)await·put('edge','Shared·terms·•·'+shared.slice(0,3).join(',·').slice(0,200),JSON.
+stringify([id,d.id]),'pending')
+         77 │ + ·if(shared.length>=2)await·put('edge',`Shared·terms·•·${shared.slice(0,3).join(',·').slice(0,200)}`,JSO
+N.stringify([id,d.id]),'pending')
+     78  78 │    }
+     79  79 │    const tasks=text.split(/\n|(?<=[.!?])\s+/).filter(x=>/\b(todo|deadline|must|i will|i'll|due|by 
+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(x))
+  
+
+server.ts:80:114 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    78 │  }
+    79 │  const tasks=text.split(/\n|(?<=[.!?])\s+/).filter(x=>/\b(todo|deadline|must|i will|i'll|due|by 
+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(x))
+  > 80 │  for(const line of new Set(tasks.slice(0,12)))await 
+put('task',line.trim().slice(0,250),due(line,text),'pending','task:'+id+hash(line))
+       │                                                                                                               
+   ^^^^^^^^^^^^^^^^^^^^^
+    81 │  }
+    82 │  if(p.action==='restore'){
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+     78  78 │    }
+     79  79 │    const tasks=text.split(/\n|(?<=[.!?])\s+/).filter(x=>/\b(todo|deadline|must|i will|i'll|due|by 
+(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(x))
+     80     │ - ·for(const·line·of·new·Set(tasks.slice(0,12)))await·put('task',line.trim().slice(0,250),due(line,text),
+'pending','task:'+id+hash(line))
+         80 │ + ·for(const·line·of·new·Set(tasks.slice(0,12)))await·put('task',line.trim().slice(0,250),due(line,text),
+'pending',`task:${id}${hash(line)}`)
+     81  81 │    }
+     82  82 │    if(p.action==='restore'){
+  
+
+server.ts:102:25 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    100 │  const active=p.action==='share'
+    101 │  await t.query("update items set share_hash=$1,valid_until=$2 where 
+id=$3",[active?hash(token):null,active?new Date(Date.now()+604800000).toISOString():null,p.id])
+  > 102 │  if(active)return {path:'/share/'+token}
+        │                         ^^^^^^^^^^^^^^^
+    103 │  }
+    104 │  if(p.action==='add'){
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    100 100 │    const active=p.action==='share'
+    101 101 │    await t.query("update items set share_hash=$1,valid_until=$2 where 
+id=$3",[active?hash(token):null,active?new Date(Date.now()+604800000).toISOString():null,p.id])
+    102     │ - ·if(active)return·{path:'/share/'+token}
+        102 │ + ·if(active)return·{path:`/share/${token}`}
+    103 103 │    }
+    104 104 │    if(p.action==='add'){
+  
+
+server.ts:116:83 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    114 │  if(!i)throw new Fault(404,'Item unavailable.')
+    115 │  if(p.action==='remove'){
+  > 116 │  const ids=rows.filter(r=>r.id===i.id||i.kind==='doc'&&(r.fingerprint?.startsWith('task:'+i.id)||r.kind==='ch
+at'&&r.body.hits.some((h:Item)=>h.id===i.id)||['edge','collection'].includes(r.kind)&&r.body.includes(i.id))).map(r=>r.
+id)
+        │                                                                                   ^^^^^^^^^^^^
+    117 │  await t.query('delete from items where id=any($1::uuid[])',['{'+ids.join(',')+'}'])
+    118 │  }else{
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    114 114 │    if(!i)throw new Fault(404,'Item unavailable.')
+    115 115 │    if(p.action==='remove'){
+    116     │ - ·const·ids=rows.filter(r=>r.id===i.id||i.kind==='doc'&&(r.fingerprint?.startsWith('task:'+i.id)||r.kind
+==='chat'&&r.body.hits.some((h:Item)=>h.id===i.id)||['edge','collection'].includes(r.kind)&&r.body.includes(i.id))).map
+(r=>r.id)
+        116 │ + ·const·ids=rows.filter(r=>r.id===i.id||i.kind==='doc'&&(r.fingerprint?.startsWith(`task:${i.id}`)||r.ki
+nd==='chat'&&r.body.hits.some((h:Item)=>h.id===i.id)||['edge','collection'].includes(r.kind)&&r.body.includes(i.id))).m
+ap(r=>r.id)
+    117 117 │    await t.query('delete from items where id=any($1::uuid[])',['{'+ids.join(',')+'}'])
+    118 118 │    }else{
+  
+
+server.ts:117:62 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    115 │  if(p.action==='remove'){
+    116 │  const ids=rows.filter(r=>r.id===i.id||i.kind==='doc'&&(r.fingerprint?.startsWith('task:'+i.id)||r.kind==='ch
+at'&&r.body.hits.some((h:Item)=>h.id===i.id)||['edge','collection'].includes(r.kind)&&r.body.includes(i.id))).map(r=>r.
+id)
+  > 117 │  await t.query('delete from items where id=any($1::uuid[])',['{'+ids.join(',')+'}'])
+        │                                                              ^^^^^^^^^^^^^^^^^^^^^
+    118 │  }else{
+    119 │  ensure(({task:['open','done'],memory:['active','pending'],edge:['active'],card:['easy','again']} as 
+Record<string,string[]>)[i.kind]?.includes(p.status))
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    115 115 │    if(p.action==='remove'){
+    116 116 │    const ids=rows.filter(r=>r.id===i.id||i.kind==='doc'&&(r.fingerprint?.startsWith('task:'+i.id)||r.kind
+==='chat'&&r.body.hits.some((h:Item)=>h.id===i.id)||['edge','collection'].includes(r.kind)&&r.body.includes(i.id))).map
+(r=>r.id)
+    117     │ - ·await·t.query('delete·from·items·where·id=any($1::uuid[])',['{'+ids.join(',')+'}'])
+        117 │ + ·await·t.query('delete·from·items·where·id=any($1::uuid[])',[`{${ids.join(',')}}`])
+    118 118 │    }else{
+    119 119 │    ensure(({task:['open','done'],memory:['active','pending'],edge:['active'],card:['easy','again']} as 
+Record<string,string[]>)[i.kind]?.includes(p.status))
+  
+
+server.ts:142:13 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    140 │  res.setHeader('Content-Type','application/json')
+    141 │  try{
+  > 142 │  const host='127.0.0.1:'+port
+        │             ^^^^^^^^^^^^^^^^^
+    143 │  if(req.headers.host!==host)throw new Fault(403,'Invalid host.')
+    144 │  if(req.method==='GET'&&/^\/share\/[a-f0-9]{64}$/.test(req.url??'')){
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    140 140 │    res.setHeader('Content-Type','application/json')
+    141 141 │    try{
+    142     │ - ·const·host='127.0.0.1:'+port
+        142 │ + ·const·host=`127.0.0.1:${port}`
+    143 143 │    if(req.headers.host!==host)throw new Fault(403,'Invalid host.')
+    144 144 │    if(req.method==='GET'&&/^\/share\/[a-f0-9]{64}$/.test(req.url??'')){
+  
+
+server.ts:153:23 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    151 │  if(req.method==='GET'&&file){
+    152 │  res.setHeader('Content-Type',file.endsWith('html')?'text/html; 
+charset=utf-8':file.endsWith('css')?'text/css':'text/javascript')
+  > 153 │  res.end(readFileSync('public/'+file))
+        │                       ^^^^^^^^^^^^^^
+    154 │  return
+    155 │  }
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    151 151 │    if(req.method==='GET'&&file){
+    152 152 │    res.setHeader('Content-Type',file.endsWith('html')?'text/html; 
+charset=utf-8':file.endsWith('css')?'text/css':'text/javascript')
+    153     │ - ·res.end(readFileSync('public/'+file))
+        153 │ + ·res.end(readFileSync(`public/${file}`))
+    154 154 │    return
+    155 155 │    }
+  
+
+server.ts:157:26 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    155 │  }
+    156 │  if(req.method!=='POST'||req.url!=='/api')throw new Fault(404,'Unknown route.')
+  > 157 │  
+if(req.headers.origin!=='http://'+host||req.headers['content-type']?.split(';')[0]!=='application/json')throw new 
+Fault(403,'Invalid origin or content type.')
+        │                          ^^^^^^^^^^^^^^
+    158 │  if(Date.now()>reset){reset=Date.now()+60000;total=auths=0}
+    159 │  if(++total>180)throw new Fault(429,'Try again in a minute.')
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    155 155 │    }
+    156 156 │    if(req.method!=='POST'||req.url!=='/api')throw new Fault(404,'Unknown route.')
+    157     │ - ·if(req.headers.origin!=='http://'+host||req.headers['content-type']?.split(';')[0]!=='application/json
+')throw·new·Fault(403,'Invalid·origin·or·content·type.')
+        157 │ + ·if(req.headers.origin!==`http://${host}`||req.headers['content-type']?.split(';')[0]!=='application/js
+on')throw·new·Fault(403,'Invalid·origin·or·content·type.')
+    158 158 │    if(Date.now()>reset){reset=Date.now()+60000;total=auths=0}
+    159 159 │    if(++total>180)throw new Fault(429,'Try again in a minute.')
+  
+
+server.ts:176:62 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    174 │  }
+    175 │  let cookie=''
+  > 176 │  const result=await db.transaction(t=>run(t,p,key,k=>{cookie='recall='+k+'; HttpOnly; SameSite=Strict; 
+Path=/; Max-Age='+(k?28800:0)},chunks,expected))
+        │                                                              
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    177 │  if(cookie)res.setHeader('Set-Cookie',cookie)
+    178 │  res.end(JSON.stringify(result))
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    174 174 │    }
+    175 175 │    let cookie=''
+    176     │ - ·const·result=await·db.transaction(t=>run(t,p,key,k=>{cookie='recall='+k+';·HttpOnly;·SameSite=Strict;·
+Path=/;·Max-Age='+(k?28800:0)},chunks,expected))
+        176 │ + ·const·result=await·db.transaction(t=>run(t,p,key,k=>{cookie=`recall=${k};·HttpOnly;·SameSite=Strict;·P
+ath=/;·Max-Age=${k?28800:0}`},chunks,expected))
+    177 177 │    if(cookie)res.setHeader('Set-Cookie',cookie)
+    178 178 │    res.end(JSON.stringify(result))
+  
+
+server.ts:185:14 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Template literals are preferred over string concatenation.
+  
+    183 │  })
+    184 │  await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',()=>{p
+ort=(server.address() as {port:number}).port;resolve()})})
+  > 185 │  return {url:'http://127.0.0.1:'+port,db,close:async()=>{server.close();await db.close()}}
+        │              ^^^^^^^^^^^^^^^^^^^^^^^^
+    186 │ }
+    187 │ if(import.meta.main)console.log((await serve()).url)
+  
+  i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces 
+and escaped quotes.
+  
+  i Unsafe fix: Use a template literal.
+  
+    183 183 │    })
+    184 184 │    await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',
+()=>{port=(server.address() as {port:number}).port;resolve()})})
+    185     │ - ·return·{url:'http://127.0.0.1:'+port,db,close:async()=>{server.close();await·db.close()}}
+        185 │ + ·return·{url:`http://127.0.0.1:${port}`,db,close:async()=>{server.close();await·db.close()}}
+    186 186 │   }
+    187 187 │   if(import.meta.main)console.log((await serve()).url)␍
+  
+
+public\app.js:1:1 lint/suspicious/noRedundantUseStrict  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Redundant use strict directive.
+  
+  > 1 │ "use strict";
+      │ ^^^^^^^^^^^^^
+    2 │ const $ = (s) => document.querySelector(s),
+    3 │ 	root = $("#root"),
+  
+  i The entire contents of JavaScript modules are automatically in strict mode, with no statement needed to initiate 
+it.
+  
+  i Safe fix: Remove the redundant use strict directive.
+  
+    1 │ "use·strict";
+      │ -------------
+
+server.ts:31:52 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected any. Specify a different type.
+  
+    29 │ ])
+    30 │ type Input=z.infer<typeof request>
+  > 31 │ type 
+Item={id:string,kind:string,title:string,body:any,status:string,created:Date,fingerprint:string,valid_until:Date}
+       │                                                    ^^^
+    32 │ function ensure(ok:unknown,msg='Invalid request'):asserts ok{if(!ok)throw new Fault(400,msg)}
+    33 │ async function run(t:Transaction,p:Input,key:string,cookie:(k:string)=>void,chunks?:Chunk[],expected?:string){
+  
+  i any disables many type checking rules. Its use should be avoided.
+  
+  i Replace any with a specific type. If the type is not known, use unknown and narrow it before using the value.
+  
+
+server.ts:145:46 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    143 │  if(req.headers.host!==host)throw new Fault(403,'Invalid host.')
+    144 │  if(req.method==='GET'&&/^\/share\/[a-f0-9]{64}$/.test(req.url??'')){
+  > 145 │  const data=await db.transaction(t=>shared(t,req.url!.slice(7)))
+        │                                              ^^^^^^^^
+    146 │  res.setHeader('Content-Type','text/plain; charset=utf-8')
+    147 │  res.end(data)
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at 
+runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of 
+asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the 
+compile-only non-null assertion operator
+  
+    143 143 │    if(req.headers.host!==host)throw new Fault(403,'Invalid host.')
+    144 144 │    if(req.method==='GET'&&/^\/share\/[a-f0-9]{64}$/.test(req.url??'')){
+    145     │ - ·const·data=await·db.transaction(t=>shared(t,req.url!.slice(7)))
+        145 │ + ·const·data=await·db.transaction(t=>shared(t,req.url?.slice(7)))
+    146 146 │    res.setHeader('Content-Type','text/plain; charset=utf-8')
+    147 147 │    res.end(data)
+  
+
+The number of diagnostics exceeds the limit allowed. Use --max-diagnostics to increase it.
+Diagnostics not shown: 1.
+Checked 2 files in 24ms. No fixes applied.
+Found 3 warnings.
+Found 18 infos.
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3227.6897ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (450.0486ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (224.8175ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (249.1099ms)
+✔ AUT expired session and RATE authentication cap (710.7228ms)
+Signup []
+Navigation ms 291.8999999994412
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (7089.2336ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (790.0718ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (4.9569ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (52.3716ms)
+✔ Word heading and inline formatting (7.8977ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (4.7501ms)
+✔ CHK-3 CSV headers repeat (9.0286ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.7493ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (24.7335ms)
+✔ INJ literal source data across 56 document and HTML pairs (15.1254ms)
+✔ Conflicting sources remain visible with separate citations (0.7469ms)
+✔ AI-3 absent topic has no evidence (0.2671ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (36.6762ms)
+✔ TSK-1 Friday relative to dated note (3.1492ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (3028.8224ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19944.8037
+Exit 0. NOT RUN suites listed in docs/TESTING.md

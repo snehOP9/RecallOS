@@ -1,0 +1,471 @@
+﻿import { parseFile } from "./parser.ts";
+import { due, shared } from "./extras.ts";
+import { randomBytes } from "node:crypto";
+import { piece } from "./core.ts";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+import { auth, Fault, hash, open, scope, session, workspace } from "./db.ts";
+import { answer, chunk, web, type Chunk } from "./core.ts";
+import type { Transaction } from "@electric-sql/pglite";
+
+const field = (max: number) =>
+	z
+		.string()
+		.trim()
+		.min(1)
+		.max(max)
+		.refine((s) => !s.includes("\0"));
+const email = z.email().max(254).toLowerCase();
+const title = field(250);
+const credentials = { email, password: z.string().min(12).max(128) };
+const request = z.union([
+	z.strictObject({ action: z.enum(["share", "revoke"]), id: z.uuid() }),
+	z.strictObject({
+		action: z.literal("restore"),
+		items: z
+			.array(
+				z.object({ kind: z.string(), title: field(1000), body: z.unknown() }),
+			)
+			.max(2000),
+	}),
+	z.strictObject({ action: z.enum(["login", "signup"]), ...credentials }),
+	z.strictObject({ action: z.enum(["state", "logout"]) }),
+	z.strictObject({ action: z.literal("purge"), email }),
+	z.strictObject({ action: z.literal("switch"), workspace: field(60) }),
+	z.strictObject({ action: z.literal("ingest"), title, text: field(200000) }),
+	z.strictObject({
+		action: z.literal("ingest"),
+		title,
+		base64: z.base64().max(4194304),
+	}),
+	z.strictObject({ action: z.literal("ingest"), url: field(2048) }),
+	z.strictObject({ action: z.literal("ask"), query: field(1000) }),
+	z.strictObject({ action: z.literal("remove"), id: z.uuid() }),
+	z.strictObject({
+		action: z.literal("update"),
+		id: z.uuid(),
+		status: field(12),
+	}),
+	z.strictObject({
+		action: z.literal("add"),
+		kind: z.enum(["memory", "task", "edge", "card", "collection"]),
+		title,
+		body: z.string().max(5000).default(""),
+	}),
+]);
+type Input = z.infer<typeof request>;
+type Item = {
+	id: string;
+	kind: string;
+	title: string;
+	body: any;
+	status: string;
+	created: Date;
+	fingerprint: string;
+	valid_until: Date;
+};
+function ensure(ok: unknown, msg = "Invalid request"): asserts ok {
+	if (!ok) throw new Fault(400, msg);
+}
+async function run(
+	t: Transaction,
+	p: Input,
+	key: string,
+	cookie: (k: string) => void,
+	chunks?: Chunk[],
+	expected?: string,
+) {
+	if (p.action === "signup" || p.action === "login") {
+		key = await auth(t, p.email, p.password, p.action === "signup");
+		cookie(key);
+	}
+	const s = await session(t, key);
+	if (!s) {
+		if (p.action === "state") return { email: "" };
+		throw new Fault(401, "Sign in again.");
+	}
+	if (p.action === "logout" || p.action === "purge") {
+		if (p.action === "purge") {
+			ensure(p.email === s.email, "Email did not match.");
+			await t.query("delete from users where id=$1", [s.uid]);
+		} else await t.query("delete from sessions where token=$1", [hash(key)]);
+		cookie("");
+		return { email: "" };
+	}
+	if (p.action === "switch") {
+		s.space = await workspace(t, s.uid, p.workspace);
+		s.name = p.workspace;
+		await t.query("update sessions set space=$1 where token=$2", [
+			s.space,
+			hash(key),
+		]);
+	}
+	if (expected) ensure(expected === s.space, "Workspace changed. Retry.");
+	await scope(t, s.space);
+	const read = async () =>
+		(await t.query<Item>("select * from items order by created desc")).rows;
+	const rows = await read();
+	const docs = rows.filter((i) => i.kind === "doc");
+	async function put(
+		kind: string,
+		title: string,
+		body: unknown,
+		status: string,
+		fingerprint: string | null = null,
+	) {
+		return (
+			await t.query<{ id: string }>(
+				"insert into items(space,kind,title,body,status,fingerprint) values($1,$2,$3,$4,$5,$6) returning id",
+				[s.space, kind, title, JSON.stringify(body), status, fingerprint],
+			)
+		).rows[0].id;
+	}
+	if (p.action === "ingest") {
+		ensure(chunks?.length, "No readable text. Scanned documents need OCR.");
+		const name = "url" in p ? p.url.slice(0, 250) : p.title;
+		const fingerprint = hash(JSON.stringify(chunks.map((c) => c.text)));
+		ensure(
+			!docs.some((d) => d.fingerprint === fingerprint),
+			"Already indexed in this workspace.",
+		);
+		ensure(
+			docs.length < 100 && JSON.stringify(chunks).length < 5000000,
+			"Local indexing limit exceeded.",
+		);
+		const version =
+			1 +
+			Math.max(
+				0,
+				...docs.filter((d) => d.title === name).map((d) => d.body.version),
+			);
+		const id = await put(
+			"doc",
+			name,
+			{ chunks, version },
+			"indexed",
+			fingerprint,
+		);
+		const text = chunks.map((c) => c.text).join("\n");
+		const terms = (s: string) =>
+			new Set(s.toLowerCase().match(/\p{L}{6,}/gu) ?? []);
+		const words = terms(text);
+		for (const d of docs.slice(0, 30)) {
+			const shared = [...terms(d.body.chunks[0].text)].filter((w) =>
+				words.has(w),
+			);
+			if (shared.length >= 2)
+				await put(
+					"edge",
+					"Shared terms • " + shared.slice(0, 3).join(", ").slice(0, 200),
+					JSON.stringify([id, d.id]),
+					"pending",
+				);
+		}
+		const tasks = text
+			.split(/\n|(?<=[.!?])\s+/)
+			.filter((x) =>
+				/\b(todo|deadline|must|i will|i'll|due|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(
+					x,
+				),
+			);
+		for (const line of new Set(tasks.slice(0, 12)))
+			await put(
+				"task",
+				line.trim().slice(0, 250),
+				due(line, text),
+				"pending",
+				"task:" + id + hash(line),
+			);
+	}
+	if (p.action === "restore") {
+		ensure(!rows.length, "Import into an empty workspace.");
+		let count = 0;
+		for (const item of p.items) {
+			if (item.kind === "memory") {
+				await put("memory", title.parse(item.title), "", "pending");
+			} else if (item.kind === "doc") {
+				const d = z
+					.object({
+						version: z.number().int().positive(),
+						chunks: z
+							.array(
+								z.object({
+									text: field(100000),
+									page: z.number().int().positive(),
+									section: z.string().max(5000).default(""),
+								}),
+							)
+							.min(1)
+							.max(3000),
+					})
+					.parse(item.body);
+				ensure(++count <= 100);
+				const rebuilt = d.chunks.map((c) => piece(c.text, c.page, c.section));
+				ensure(JSON.stringify(rebuilt).length < 5000000);
+				await put(
+					"doc",
+					title.parse(item.title),
+					{ chunks: rebuilt, version: d.version },
+					"indexed",
+					hash(JSON.stringify(rebuilt.map((c) => c.text))),
+				);
+			}
+		}
+	}
+	if (p.action === "share" || p.action === "revoke") {
+		ensure(rows.some((r) => r.kind === "collection" && r.id === p.id));
+		const token = randomBytes(32).toString("hex");
+		const active = p.action === "share";
+		await t.query("update items set share_hash=$1,valid_until=$2 where id=$3", [
+			active ? hash(token) : null,
+			active ? new Date(Date.now() + 604800000).toISOString() : null,
+			p.id,
+		]);
+		if (active) return { path: "/share/" + token };
+	}
+	if (p.action === "add") {
+		if (p.kind === "edge" || p.kind === "collection") {
+			let ids: string[] = [];
+			try {
+				ids = z.array(z.uuid()).min(1).parse(JSON.parse(p.body));
+			} catch {
+				throw new Fault(400, "Select sources.");
+			}
+			ensure(
+				new Set(ids).size === ids.length &&
+					ids.every((id) => docs.some((d) => d.id === id)) &&
+					(p.kind !== "edge" || ids.length === 2),
+			);
+		}
+		await put(
+			p.kind,
+			p.title,
+			p.body,
+			p.kind === "memory" ? "pending" : p.kind === "task" ? "open" : "active",
+		);
+	}
+	if (p.action === "update" || p.action === "remove") {
+		const i = rows.find((i) => i.id === p.id);
+		if (!i) throw new Fault(404, "Item unavailable.");
+		if (p.action === "remove") {
+			const ids = rows
+				.filter(
+					(r) =>
+						r.id === i.id ||
+						(i.kind === "doc" &&
+							(r.fingerprint?.startsWith("task:" + i.id) ||
+								(r.kind === "chat" &&
+									r.body.hits.some((h: Item) => h.id === i.id)) ||
+								(["edge", "collection"].includes(r.kind) &&
+									r.body.includes(i.id)))),
+				)
+				.map((r) => r.id);
+			await t.query("delete from items where id=any($1::uuid[])", [
+				"{" + ids.join(",") + "}",
+			]);
+		} else {
+			ensure(
+				(
+					{
+						task: ["open", "done"],
+						memory: ["active", "pending"],
+						edge: ["active"],
+						card: ["easy", "again"],
+					} as Record<string, string[]>
+				)[i.kind]?.includes(p.status),
+			);
+			const status =
+				i.kind === "card"
+					? new Date(Date.now() + (p.status === "easy" ? 4 : 1) * 86400000)
+							.toISOString()
+							.slice(0, 10)
+					: p.status;
+			await t.query("update items set status=$1 where id=$2", [status, i.id]);
+		}
+	}
+	if (p.action === "ask") {
+		const result = answer(
+			p.query,
+			docs.map((d) => ({ id: d.id, title: d.title, chunks: d.body.chunks })),
+		);
+		await put("chat", p.query, result, "saved");
+		return {
+			...result,
+			preferences: rows
+				.filter((i) => i.kind === "memory" && i.status === "active")
+				.map((i) => i.title),
+		};
+	}
+	return {
+		email: s.email,
+		workspace: s.name,
+		items: (await read()).map(
+			({ id, kind, title, status, body, created, valid_until }) => ({
+				shared: !!valid_until && +valid_until > Date.now(),
+				id,
+				kind,
+				title,
+				status,
+				created,
+				body:
+					kind === "doc"
+						? {
+								version: body.version,
+								chunks: body.chunks.map(({ text, page, section }: Chunk) => ({
+									text,
+									page,
+									section,
+								})),
+							}
+						: body,
+			}),
+		),
+	};
+}
+export async function serve(port = 4317, path = "./data") {
+	const db = await open(path);
+	const files = new Map([
+		["/", "index.html"],
+		["/style.css", "style.css"],
+		["/app.js", "app.js"],
+	]);
+	let reset = 0,
+		total = 0,
+		auths = 0;
+	const server = createServer(async (req, res) => {
+		res.setHeader(
+			"Content-Security-Policy",
+			"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+		);
+		res.setHeader("Cache-Control", "no-store");
+		res.setHeader("X-Content-Type-Options", "nosniff");
+		res.setHeader("Referrer-Policy", "no-referrer");
+		res.setHeader("Content-Type", "application/json");
+		try {
+			const host = "127.0.0.1:" + port;
+			if (req.headers.host !== host) throw new Fault(403, "Invalid host.");
+			if (
+				req.method === "GET" &&
+				/^\/share\/[a-f0-9]{64}$/.test(req.url ?? "")
+			) {
+				const data = await db.transaction((t) => shared(t, req.url!.slice(7)));
+				res.setHeader("Content-Type", "text/plain; charset=utf-8");
+				res.end(data);
+				return;
+			}
+			const file = files.get(req.url ?? "");
+			if (req.method === "GET" && file) {
+				res.setHeader(
+					"Content-Type",
+					file.endsWith("html")
+						? "text/html; charset=utf-8"
+						: file.endsWith("css")
+							? "text/css"
+							: "text/javascript",
+				);
+				res.end(readFileSync("public/" + file));
+				return;
+			}
+			if (req.method !== "POST" || req.url !== "/api")
+				throw new Fault(404, "Unknown route.");
+			if (
+				req.headers.origin !== "http://" + host ||
+				req.headers["content-type"]?.split(";")[0] !== "application/json"
+			)
+				throw new Fault(403, "Invalid origin or content type.");
+			if (Date.now() > reset) {
+				reset = Date.now() + 60000;
+				total = auths = 0;
+			}
+			if (++total > 180) throw new Fault(429, "Try again in a minute.");
+			const parts: Buffer[] = [];
+			let size = 0;
+			for await (const part of req) {
+				size += part.length;
+				if (size > 4300000) throw new Fault(413, "File too large.");
+				parts.push(part);
+			}
+			const parsed = request.safeParse(
+				JSON.parse(Buffer.concat(parts).toString()),
+			);
+			ensure(parsed.success, "Check input lengths and format.");
+			const p = parsed.data;
+			if (["login", "signup"].includes(p.action) && ++auths > 12)
+				throw new Fault(429, "Try again in a minute.");
+			const key =
+				req.headers.cookie?.match(
+					/(?:^|; *)recall=([a-f0-9]{64})(?:;|$)/,
+				)?.[1] ?? "";
+			let chunks: Chunk[] | undefined, expected: string | undefined;
+			if (p.action === "ingest") {
+				expected = await db.transaction(
+					async (t) => (await session(t, key))?.space,
+				);
+				if (!expected) throw new Fault(401, "Sign in again.");
+				try {
+					chunks =
+						"url" in p
+							? await web(p.url)
+							: "base64" in p
+								? await parseFile(p.title, Buffer.from(p.base64, "base64"))
+								: chunk(p.text);
+				} catch {
+					throw new Fault(
+						400,
+						"url" in p
+							? "URL blocked or unreachable. Use a public web page."
+							: "Unsupported, unsafe or unreadable file. Check the format and text layer.",
+					);
+				}
+			}
+			let cookie = "";
+			const result = await db.transaction((t) =>
+				run(
+					t,
+					p,
+					key,
+					(k) => {
+						cookie =
+							"recall=" +
+							k +
+							"; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
+							(k ? 28800 : 0);
+					},
+					chunks,
+					expected,
+				),
+			);
+			if (cookie) res.setHeader("Set-Cookie", cookie);
+			res.end(JSON.stringify(result));
+		} catch (e) {
+			res.statusCode =
+				e instanceof Fault
+					? e.code
+					: e instanceof SyntaxError || e instanceof z.ZodError
+						? 400
+						: 500;
+			res.end(
+				JSON.stringify({
+					error: e instanceof Fault ? e.message : "Request failed.",
+				}),
+			);
+		}
+	});
+	await new Promise<void>((resolve, reject) => {
+		server.once("error", reject);
+		server.listen(port, "127.0.0.1", () => {
+			port = (server.address() as { port: number }).port;
+			resolve();
+		});
+	});
+	return {
+		url: "http://127.0.0.1:" + port,
+		db,
+		close: async () => {
+			server.close();
+			await db.close();
+		},
+	};
+}
+if (import.meta.main) console.log((await serve()).url);

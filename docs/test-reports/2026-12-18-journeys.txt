@@ -1,0 +1,31 @@
+Command node --test browser.test.ts on Windows, Node v26.13.1, npm 11.20.0
+Signup []
+Navigation ms 286.90000000037253
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (2.5907ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (484.2359ms)
+  ✔ E2E-04 task confirmation and completion (139.2376ms)
+  ✔ E2E-06 collection private window and revocation (829.4232ms)
+  ✔ Export and import documents (428.6526ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (8838.5307ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10392.9466
+Exit 0. NOT RUN suites listed in docs/TESTING.md

@@ -1,0 +1,13 @@
+﻿{
+	"files": {
+		"includes": [
+			"*.ts",
+			"public/**/*.js",
+			"public/**/*.css",
+			"public/**/*.html",
+			"package.json",
+			"tsconfig.json",
+			"biome.json"
+		]
+	}
+}

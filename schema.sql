@@ -1,0 +1,11 @@
+﻿create extension if not exists vector;
+create table if not exists users(id uuid primary key default gen_random_uuid(), email text unique not null, digest text not null);
+create table if not exists spaces(id uuid primary key default gen_random_uuid(), owner uuid references users on delete cascade not null,name text not null,unique(owner,name));
+create table if not exists sessions(token text primary key, uid uuid references users on delete cascade, space uuid references spaces on delete cascade, expires timestamptz default now()+interval '8 hours');
+create table if not exists items(id uuid primary key default gen_random_uuid(),space uuid references spaces on delete cascade not null,kind text not null,title text not null,body jsonb not null,status text not null,created timestamptz default clock_timestamp(), fingerprint text,unique(space,fingerprint));
+do $$ begin if not exists(select from pg_roles where rolname='archive_client') then create role archive_client nologin; end if; end $$;
+grant select,insert,update,delete on items to archive_client;
+alter table items enable row level security;
+drop policy if exists isolate on items;
+create policy isolate on items to archive_client using(space::text=current_setting('app.space',true)) with check(space::text=current_setting('app.space',true));
+alter table items add column if not exists share_hash text, add column if not exists valid_until timestamptz;

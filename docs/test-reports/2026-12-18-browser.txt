@@ -1,0 +1,25 @@
+Command node --test browser.test.ts on Windows, Node v26.13.1, npm 11.20.0
+Signup []
+Navigation ms 260.5
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (7412.7643ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8916.4326
+Exit 0. NOT RUN suites listed in docs/TESTING.md

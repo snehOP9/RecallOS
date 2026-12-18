@@ -1,0 +1,1 @@
+﻿Report issues privately to the owner through the channel used to receive this build. Provide affected version, synthetic steps and impact. Keep documents, live links, credentials and user identifiers out of reports. No public security inbox is configured.
