@@ -73,14 +73,22 @@ test("Reader journey with a scanned PDF, image, multi-file upload, comparison an
 		if (!demo) return;
 		await mkdir("Screenshots/Reader", { recursive: true });
 		await p.mouse.move(3, 3);
+		await at(".notice:not(:empty)").waitFor({ state: "hidden" });
 		if (!(await at("dialog").isVisible())) {
 			await p.evaluate(() => window.scrollTo(0, 0));
 			await p.waitForTimeout(100);
 		}
+		const view = p.viewportSize()!;
+		if (view.width === 390)
+			await p.setViewportSize({
+				...view,
+				height: await p.evaluate(() => document.documentElement.scrollHeight),
+			});
 		await p.screenshot({
 			path: "Screenshots/Reader/" + name + ".png",
 			fullPage: !(await at("dialog").isVisible()),
 		});
+		if (view.width === 390) await p.setViewportSize(view);
 	};
 	const at = (s: string) => p.locator(s).first();
 	const click = (s: string) => at(s).click();

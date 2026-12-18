@@ -19,5 +19,6 @@
       "destination": "/api/index?share=:token"
     }
   ],
-  "installCommand": "npm ci && node assets.mjs"
+  "buildCommand": "node assets.mjs",
+  "outputDirectory": "public"
 }
