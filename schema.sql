@@ -9,3 +9,5 @@ alter table items enable row level security;
 drop policy if exists isolate on items;
 create policy isolate on items to archive_client using(space::text=current_setting('app.space',true)) with check(space::text=current_setting('app.space',true));
 alter table items add column if not exists share_hash text, add column if not exists valid_until timestamptz;
+create table if not exists google_states(state_hash text primary key,session_hash text references sessions(token) on delete cascade not null,space uuid references spaces(id) on delete cascade not null,service text not null check(service in ('drive','calendar')),verifier text not null,expires timestamptz not null);
+create table if not exists google_connections(space uuid references spaces(id) on delete cascade not null,service text not null check(service in ('drive','calendar')),refresh_token text not null,primary key(space,service));
