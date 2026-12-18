@@ -1,0 +1,74 @@
+Command npm.cmd run check on Windows, Node v26.13.1, npm 11.20.0
+
+> recallos@1.0.0 check
+> tsc && biome lint --diagnostic-level=error . && npm test
+
+npm.cmd : Checked 21 files in 29ms. No fixes applied.
+At line:1 char:1
++ npm.cmd run check 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Checked 21 file... fixes applied.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3190.8349ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (474.3129ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (288.061ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (267.7391ms)
+✔ AUT expired session and RATE authentication cap (684.5392ms)
+Signup []
+Navigation ms 65.19999999925494
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (3.0876ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (865.0423ms)
+  ✔ E2E-04 task confirmation and completion (179.4355ms)
+  ✔ E2E-06 collection private window and revocation (807.0862ms)
+  ✔ Export and import documents (394.5598ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (9540.6949ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (724.0393ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (2.9596ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (59.6125ms)
+✔ Word heading and inline formatting (5.3675ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (2.2417ms)
+✔ CHK-3 CSV headers repeat (4.8659ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.4427ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (14.0122ms)
+✔ INJ literal source data across 56 document and HTML pairs (8.728ms)
+✔ Conflicting sources remain visible with separate citations (0.4567ms)
+✔ AI-3 absent topic has no evidence (0.2057ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (36.8114ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (8.359ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (44.6137ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.7406ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (2789.0622ms)
+after purge items 0
+after purge users 0
+after purge sessions 0
+after purge spaces 0
+✔ Local disk archive survives server restart and purge removes every row (5113.9122ms)
+✔ TSK-1 Friday relative to dated note (3.0047ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2793.9497ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30904.5595
+Exit 0. NOT RUN suites listed in docs/TESTING.md
