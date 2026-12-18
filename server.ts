@@ -116,6 +116,12 @@ async function run(
 		]);
 	}
 	if (expected) ensure(expected === s.space, "Workspace changed. Retry.");
+	const connectedGoogle = (
+		await t.query<{ service: string }>(
+			"select service from google_connections where space=$1",
+			[s.space],
+		)
+	).rows.map((x) => x.service);
 	await scope(t, s.space);
 	const read = async () =>
 		(await t.query<Item>("select * from items order by created desc")).rows;
@@ -314,6 +320,7 @@ async function run(
 	return {
 		email: s.email,
 		workspace: s.name,
+		google: connectedGoogle,
 		items: (await read()).map(
 			({ id, kind, title, status, body, created, valid_until }) => ({
 				shared: !!valid_until && +valid_until > Date.now(),
@@ -433,9 +440,14 @@ export async function handlerFor(
 			) {
 				const state = incoming.searchParams.get("state") || "",
 					code = incoming.searchParams.get("code") || "";
-				await finishGoogle(db, state, code, gConfig());
+				let result = "failed";
+				try {
+					result = await finishGoogle(db, state, code, gConfig());
+				} catch {
+					/* do not expose provider errors or authorization data */
+				}
 				res.statusCode = 303;
-				res.setHeader("Location", "/");
+				res.setHeader("Location", "/?google=" + result);
 				res.end();
 				return;
 			}

@@ -78,9 +78,12 @@ test("Google API flow rejects replay and imports a selected source with scoped c
 			303,
 		);
 		assert.equal(
-			(await original(callback, { redirect: "manual" })).status,
-			400,
+			(await original(callback, { redirect: "manual" })).headers.get(
+				"location",
+			),
+			"/?google=failed",
 		);
+		assert.deepEqual((await api("state")).google, ["drive"]);
 		assert.equal(
 			(await api("google_list", { service: "drive" })).files[0].id,
 			"abc",

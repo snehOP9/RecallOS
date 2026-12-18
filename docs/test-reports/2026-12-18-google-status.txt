@@ -1,0 +1,21 @@
+Command node --test google-status.test.ts google-api.test.ts google-oauth.test.ts google-store.test.ts api.test.ts on Windows, Node v26.13.1, npm 11.20.0
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (4082.6524ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (526.1125ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (276.8602ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (334.7067ms)
+✔ AUT expired session and RATE authentication cap (754.5948ms)
+✔ Google API flow rejects replay and imports a selected source with scoped consent (3817.5791ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (7.4839ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (40.7994ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.5139ms)
+✔ Settings shows saved Google connection separately for each service (5244.7387ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3678.3029ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6921.8317
+Exit 0. NOT RUN suites listed in docs/TESTING.md

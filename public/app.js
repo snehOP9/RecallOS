@@ -259,7 +259,16 @@ function view() {
 		case "Settings":
 			return (
 				heading() +
-				`<section><h2>Google connections</h2><p>Connect each service with read-only access. Drive imports only files you select. Calendar shows upcoming events.</p><div class="flex">${button("google-connect", "Connect Drive", "", "drive")}${button("google-list", "Browse Drive", "", "drive")}${button("google-disconnect", "Disconnect Drive", "", "drive")}</div><div class="flex">${button("google-connect", "Connect Calendar", "", "calendar")}${button("google-list", "View Calendar", "", "calendar")}${button("google-disconnect", "Disconnect Calendar", "", "calendar")}</div></section>` +
+				`<section><h2>Google connections</h2><p>Drive imports only files you select. Calendar shows upcoming events. Both use read-only access.</p>${[
+					"drive",
+					"calendar",
+				]
+					.map((service) => {
+						const name = service === "drive" ? "Drive" : "Calendar",
+							connected = (state.google || []).includes(service);
+						return `<div><p><strong>Google ${name}</strong> · ${connected ? "Connected" : "Not connected"}</p><div class="flex">${connected ? button("google-list", service === "drive" ? "Browse Drive" : "View Calendar", "", service) + button("google-disconnect", "Disconnect", "", service) : button("google-connect", "Connect " + name, "", service)}</div></div>`;
+					})
+					.join("")}</section>` +
 				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}</div></section><section><h2>Workspace</h2>${form("switch", field("workspace", "Open or create by name", "text", 60), "Switch workspace")}</section><section><h2>Privacy</h2>${empty("Exported JSON includes your current workspace content in plain text. Keep it private.")}${button("export", "Export JSON")}</section>
 				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Only documents and preferences will be restored. Preferences need your approval again.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
 				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section>`
@@ -431,6 +440,8 @@ async function googleAction(action, id) {
 			return;
 		}
 		if (action === "google-disconnect") {
+			state = await api("state");
+			render();
 			show("Google disconnected", "<p>Access was revoked.</p>");
 			return;
 		}
@@ -737,4 +748,19 @@ document.documentElement.classList.toggle(
 	localStorage.theme === "dark" ||
 		(!localStorage.theme && matchMedia("(prefers-color-scheme:dark)").matches),
 );
+const googleResult = new URL(location.href).searchParams.get("google");
+if (googleResult) {
+	page = "Settings";
+	history.replaceState(null, "", "/");
+}
 run("state");
+if (googleResult) {
+	const message =
+		googleResult === "drive"
+			? "Google Drive connected."
+			: googleResult === "calendar"
+				? "Google Calendar connected."
+				: "Google connection was not completed. Try again.";
+	const status = document.querySelector(".notice");
+	status.textContent = message;
+}
