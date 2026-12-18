@@ -1,4 +1,4 @@
-﻿create extension if not exists vector;
+create extension if not exists vector;
 create table if not exists users(id uuid primary key default gen_random_uuid(), email text unique not null, digest text not null);
 create table if not exists spaces(id uuid primary key default gen_random_uuid(), owner uuid references users on delete cascade not null,name text not null,unique(owner,name));
 create table if not exists sessions(token text primary key, uid uuid references users on delete cascade, space uuid references spaces on delete cascade, expires timestamptz default now()+interval '8 hours');
@@ -11,3 +11,9 @@ create policy isolate on items to archive_client using(space::text=current_setti
 alter table items add column if not exists share_hash text, add column if not exists valid_until timestamptz;
 create table if not exists google_states(state_hash text primary key,session_hash text references sessions(token) on delete cascade not null,space uuid references spaces(id) on delete cascade not null,service text not null check(service in ('drive','calendar')),verifier text not null,expires timestamptz not null);
 create table if not exists google_connections(space uuid references spaces(id) on delete cascade not null,service text not null check(service in ('drive','calendar')),refresh_token text not null,primary key(space,service));
+alter table users add column if not exists verified boolean not null default false, add column if not exists factor text, add column if not exists recovery text, add column if not exists last_step bigint;
+alter table spaces add column if not exists revision bigint not null default 0;
+alter table spaces add column if not exists draft_key uuid not null default gen_random_uuid(), add column if not exists zone text not null default 'UTC';
+create table if not exists mail_codes(digest text primary key, uid uuid references users on delete cascade not null,purpose text not null,expires timestamptz not null default now()+interval '20 minutes',unique(uid,purpose));
+create index if not exists items_recent on items(space,created desc);
+create index if not exists sessions_owner on sessions(uid);

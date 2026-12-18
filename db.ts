@@ -1,4 +1,4 @@
-﻿import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { readFileSync } from "node:fs";
 import pg from "pg";
@@ -27,6 +27,7 @@ export async function open(path: string) {
 				const client = await pool.connect();
 				try {
 					await client.query("begin");
+if(process.env.VERCEL_ENV==="preview")await client.query("set local search_path = recall_audit_preview, pg_catalog");
 					const t = {
 						query: (sql: string, params?: unknown[]) =>
 							client.query(sql, params),
@@ -56,10 +57,12 @@ export async function auth(
 	email: string,
 	password: string,
 	signup: boolean,
+	code = "",
+	remember = false,
 ) {
 	const [user] = (
 		await t.query<{ id: string; digest: string }>(
-			"select id,digest from users where email=$1",
+			"select id,digest from users where email=$1 for update",
 			[email],
 		)
 	).rows;
@@ -75,7 +78,12 @@ export async function auth(
 			? user
 			: !user || !timingSafeEqual(Buffer.from(user.digest), Buffer.from(digest))
 	)
-		throw new Fault(401, "Unable to authenticate with those details.");
+		throw new Fault(
+			401,
+			signup
+				? "Couldn’t create an account. Check your details or try signing in."
+				: "Check your email and password or use account recovery.",
+		);
 	const uid =
 		user?.id ??
 		(
@@ -84,6 +92,7 @@ export async function auth(
 				[email, digest],
 			)
 		).rows[0].id;
+	if (user) await checkFactor(t, uid, code);
 	const space = await workspace(t, uid, "Personal");
 	const key = randomBytes(32).toString("hex");
 	await t.query("insert into sessions(token,uid,space) values($1,$2,$3)", [
@@ -91,6 +100,11 @@ export async function auth(
 		uid,
 		space,
 	]);
+	if (remember)
+		await t.query(
+			"update sessions set expires=now()+interval '30 days' where token=$1",
+			[hash(key)],
+		);
 	return key;
 }
 export async function workspace(t: Transaction, uid: string, name: string) {
@@ -112,4 +126,49 @@ export async function session(t: Transaction, key: string) {
 			[hash(key)],
 		)
 	).rows[0];
+}
+import { TOTP, Secret } from "otpauth";
+export function passwordHash(
+	password: string,
+	salt = randomBytes(16).toString("hex"),
+) {
+	return (
+		salt +
+		"." +
+		scryptSync(password, salt, 64, { N: 32768, maxmem: 67108864 }).toString(
+			"hex",
+		)
+	);
+}
+export async function checkFactor(t: Transaction, uid: string, code: string) {
+	const [u] = (
+		await t.query<{ factor: string; recovery: string; last_step: string }>(
+			"select factor,recovery,last_step from users where id=$1 for update",
+			[uid],
+		)
+	).rows;
+	if (!u.factor) return;
+	if (u.recovery === hash(code)) {
+		await t.query(
+			"update users set factor=null,recovery=null,last_step=null where id=$1",
+			[uid],
+		);
+		return;
+	}
+	const timestamp = Date.now(),
+		step = Math.floor(timestamp / 30000);
+	if (
+		Number(u.last_step) >= step ||
+		!/^\d{6}$/.test(code) ||
+		new TOTP({ secret: Secret.fromBase32(u.factor) }).validate({
+			token: code,
+			timestamp,
+			window: 0,
+		}) !== 0
+	)
+		throw new Fault(
+			401,
+			"Enter a current authenticator code or your recovery code.",
+		);
+	await t.query("update users set last_step=$1 where id=$2", [step, uid]);
 }

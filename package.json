@@ -25,6 +25,7 @@
 		"fflate": "0.8.4",
 		"htmlparser2": "12.0.0",
 		"ipaddr.js": "2.5.0",
+		"otpauth": "^9.6.0",
 		"pdfjs-dist": "6.5.438",
 		"pg": "8.23.1",
 		"tesseract.js": "7.0.0",
