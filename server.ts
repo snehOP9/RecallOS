@@ -1,4 +1,4 @@
-﻿import { parseFile } from "./parser.ts";
+import { parseFile } from "./parser.ts";
 import { due, shared } from "./extras.ts";
 import {
 	startGoogle,
@@ -26,6 +26,17 @@ const email = z.email().max(254).toLowerCase();
 const title = field(250);
 const credentials = { email, password: z.string().min(12).max(128) };
 const request = z.union([
+	z.strictObject({
+		action: z.literal("pin"),
+		id: z.uuid(),
+		pinned: z.boolean(),
+	}),
+	z.strictObject({
+		action: z.literal("edit_task"),
+		id: z.uuid(),
+		title,
+		body: z.union([z.literal(""), z.iso.date()]),
+	}),
 	z.strictObject({
 		action: z.enum(["google_connect", "google_list", "google_disconnect"]),
 		service: z.enum(["drive", "calendar"]),
@@ -208,6 +219,7 @@ async function run(
 				const d = z
 					.object({
 						version: z.number().int().positive(),
+						pinned: z.boolean().optional(),
 						chunks: z
 							.array(
 								z.object({
@@ -226,7 +238,7 @@ async function run(
 				await put(
 					"doc",
 					title.parse(item.title),
-					{ chunks: rebuilt, version: d.version },
+					{ chunks: rebuilt, version: d.version, pinned: d.pinned === true },
 					"indexed",
 					hash(JSON.stringify(rebuilt.map((c) => c.text))),
 				);
@@ -243,6 +255,22 @@ async function run(
 			p.id,
 		]);
 		if (active) return { path: "/share/" + token };
+	}
+	if (p.action === "pin") {
+		if (!docs.some((i) => i.id === p.id))
+			throw new Fault(404, "Source unavailable.");
+		await t.query(
+			"update items set body=jsonb_set(body,'{pinned}',to_jsonb($1::boolean)) where id=$2 and kind='doc'",
+			[p.pinned, p.id],
+		);
+	}
+	if (p.action === "edit_task") {
+		if (!rows.some((i) => i.kind === "task" && i.id === p.id))
+			throw new Fault(404, "Task unavailable.");
+		await t.query(
+			"update items set title=$1,body=to_jsonb($2::text) where id=$3 and kind='task'",
+			[p.title, p.body, p.id],
+		);
 	}
 	if (p.action === "add") {
 		if (p.kind === "edge" || p.kind === "collection") {
@@ -333,6 +361,7 @@ async function run(
 					kind === "doc"
 						? {
 								version: body.version,
+								pinned: body.pinned === true,
 								chunks: body.chunks.map(({ text, page, section }: Chunk) => ({
 									text,
 									page,
@@ -353,6 +382,10 @@ export async function handlerFor(
 		["/", "index.html"],
 		["/style.css", "style.css"],
 		["/app.js", "app.js"],
+		["/scene.js", "scene.js"],
+		["/space-grotesk.woff2", "space-grotesk.woff2"],
+		["/dm-sans.woff2", "dm-sans.woff2"],
+		["/mark.svg", "mark.svg"],
 	]);
 	let reset = 0,
 		total = 0,
@@ -451,13 +484,28 @@ export async function handlerFor(
 				res.end();
 				return;
 			}
+			function sendShared(data: string) {
+				res.setHeader("Vary", "Accept");
+				if (!req.headers.accept?.includes("text/html")) {
+					res.setHeader("Content-Type", "text/plain; charset=utf-8");
+					res.end(data);
+					return;
+				}
+				res.setHeader("Content-Type", "text/html; charset=utf-8");
+				const safe = data
+					.replaceAll("&", "&amp;")
+					.replaceAll("<", "&lt;")
+					.replaceAll(">", "&gt;");
+				res.end(
+					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
+				);
+			}
 			const token = hosted
 				? new URL(req.url ?? "/", "https://localhost").searchParams.get("share")
 				: null;
 			if (req.method === "GET" && token && /^[a-f0-9]{64}$/.test(token)) {
 				const data = await db.transaction((t) => shared(t, token));
-				res.setHeader("Content-Type", "text/plain; charset=utf-8");
-				res.end(data);
+				sendShared(data);
 				return;
 			}
 			if (
@@ -465,19 +513,22 @@ export async function handlerFor(
 				/^\/share\/[a-f0-9]{64}$/.test(req.url ?? "")
 			) {
 				const data = await db.transaction((t) => shared(t, req.url!.slice(7)));
-				res.setHeader("Content-Type", "text/plain; charset=utf-8");
-				res.end(data);
+				sendShared(data);
 				return;
 			}
 			const file = files.get(req.url ?? "");
 			if (req.method === "GET" && file) {
 				res.setHeader(
 					"Content-Type",
-					file.endsWith("html")
-						? "text/html; charset=utf-8"
-						: file.endsWith("css")
-							? "text/css"
-							: "text/javascript",
+					file.endsWith("woff2")
+						? "font/woff2"
+						: file.endsWith("svg")
+							? "image/svg+xml"
+							: file.endsWith("html")
+								? "text/html; charset=utf-8"
+								: file.endsWith("css")
+									? "text/css"
+									: "text/javascript",
 				);
 				res.end(readFileSync("public/" + file));
 				return;

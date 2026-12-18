@@ -1,8 +1,16 @@
-﻿"use strict";
+"use strict";
 const $ = (s) => document.querySelector(s),
 	root = $("#root"),
 	modal = $("dialog");
 const icons = {
+	pin: "M9 3h10l-1 2-3 1-1 5 3 3v1H5v-1l4-4 1-5z M11 15v7",
+	bin: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+	edit: "M4 16l13-13 4 4-13 13-5 1zM14 6l4 4",
+	arrow: "M4 12h15m-6-6 6 6-6 6",
+	doc: "M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4",
+	spark: "M10 4Q10 13 2 13Q10 13 10 22Q10 13 18 13Q10 13 10 4 M19 2v6m-3-3h6",
+	focus: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+
 	Today: "M4 21h16 M2 16h20 M6 16a6 6 0 0 1 12 0 M12 2v4 M2 6l3 3 M22 6l-3 3",
 	Ask: "M4 4h16v13H9l-5 4z M8 9h8 M8 13h5",
 	Library: "M3 3v18h4V3z M10 3v18 M14 5l5 16 3-1-5-16z",
@@ -24,8 +32,26 @@ const icons = {
 };
 const icon = (k) =>
 	`<svg aria-hidden="true" width="${k === "logo" ? 30 : 20}" height="${k === "logo" ? 30 : 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`;
-const brand = `<div class="brand">${icon("logo")}<span>RecallOS</span></div>`;
-const art = `<svg class="engraving" viewBox="0 0 600 380" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".9"><circle cx="443" cy="112" r="53" fill="#e8c58d" stroke="none"/>${Array.from({ length: 56 }, (_, i) => `<path d="M-5 ${175 + i * 4} C210 ${-35 + i * 6} 260 ${480 - i * 4} 610 ${80 + i * 6}"/>`).join("")}${Array.from({ length: 36 }, (_, i) => `<path d="M-5 ${318 + i * 4} Q270 ${145 + i * 6} 620 ${335 + i * 3}"/>`).join("")}</svg>`;
+const brand = `<div class="brand"><img src="/mark.svg" width="36" height="36" alt=""><span>RecallOS</span></div>`;
+const art =
+	'<div class="scene" aria-hidden="true"><canvas></canvas><i></i><i></i><i></i></div>';
+let taskFilter = "all";
+const glacier = () => document.documentElement.classList.contains("glacier");
+const setTheme = () => {
+	document.documentElement.classList.toggle(
+		"glacier",
+		localStorage.theme === "glacier",
+	);
+	document.documentElement.classList.toggle(
+		"still",
+		localStorage.motion === "off",
+	);
+	for (const el of document.querySelectorAll(".themeName"))
+		el.textContent = glacier() ? "Glacier" : "Ember";
+	for (const el of document.querySelectorAll("[data-do=theme]"))
+		el.title = "Switch to " + (glacier() ? "Ember" : "Glacier");
+	window.drawLandscape();
+};
 const e = (x) =>
 	String(x ?? "")
 		.replaceAll("&", "&amp;")
@@ -34,7 +60,13 @@ const e = (x) =>
 		.replaceAll('"', "&quot;");
 const button = (action, label, cls = "", id = "", title = "") =>
 	`<button type="button" class="${cls}" data-do="${action}" data-id="${e(id)}" ${title ? `title="${title}" aria-label="${title}"` : ""}>${label}</button>`;
-const theme = button("theme", icon("theme"), "flat", "", "Toggle theme");
+const theme = button(
+	"theme",
+	icon("theme") + '<span class="themeName"></span>',
+	"flat tone",
+	"",
+	"Toggle theme",
+);
 let state = {},
 	page = "Today",
 	signup = true,
@@ -83,9 +115,9 @@ const date = (x) =>
 const empty = (t) => `<p class="muted">${t}</p>`;
 function auth() {
 	const action = signup ? "Create account" : "Sign in";
-	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br> Connected.<br><em>Remembered.<br> Alive.</em></h2></aside>
+	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br><em>Connected.</em></h2><div class="signature"><span>01</span> &nbsp; / &nbsp; Alpine dusk</div></aside>
  <div class="corner">${theme}</div><div class="auth"><div class="eyebrow">Personal archive</div><h1>${signup ? "Start your archive" : "Welcome back"}</h1><p class="muted">${signup ? "Keep your notes and documents together. Ask questions and follow answers back to the page." : "Sign in to open your workspace."}</p>
- ${form(signup ? "signup" : "login", field("email", "Email", "email", 254) + `<label>Password${signup ? " · 12 characters minimum" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" name="password" required minlength="12" maxlength="128"></label>`, action)}
+ ${form(signup ? "signup" : "login", field("email", "Email", "email", 254) + `<label>Password${signup ? " · 12+ characters" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" name="password" required minlength="12" maxlength="128"></label>`, action)}
  <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}</div><div class="alert" role="alert"></div></div></main>`;
 }
 function row(x) {
@@ -105,11 +137,22 @@ function row(x) {
 			: kind === "memory"
 				? e(body)
 				: "";
-	return `<div class="row"><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), "link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${e(status)}${kind === "doc" ? " · v" + e(body.version) : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
- ${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div class="flex">${update("again", "Again")}${update("easy", "Easy")}</div></details>` : ""}
- ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : "Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "memory" ? update("pending", "Pause") : ""}
+	const symbol = {
+		doc: "doc",
+		chat: "Ask",
+		edge: "Constellation",
+		collection: "Collections",
+		task: "Tasks",
+		card: "Flashcards",
+		memory: "Memory",
+	}[kind];
+	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), "link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
+ ${kind === "doc" ? button("pin", icon("pin"), "flat " + (body.pinned ? "pinned" : ""), id, body.pinned ? "Unpin" : "Pin") : ""}
+${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task") : ""}
+${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div class="flex">${update("again", "Again")}${update("easy", "Easy")}</div></details>` : ""}
+ ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : "Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "task" ? update("open", "Reopen") : kind === "memory" ? update("pending", "Pause") : ""}
  ${kind === "collection" ? (x.shared ? button("revoke", "Revoke link", "", id) : button("share", "Share", "", id)) : ""}
- ${button("remove", "Delete", "danger", id)}</div>`;
+ ${button("remove", icon("bin"), "flat danger", id, "Delete")}</div>`;
 }
 const rows = (xs, t) => (xs.length ? xs.map(row).join("") : empty(t));
 function response(result) {
@@ -132,19 +175,21 @@ function graph() {
 		const a = (nodes.indexOf(id) * 6.283185) / nodes.length;
 		return [180 + 140 * Math.cos(a), 180 + 140 * Math.sin(a)];
 	};
-	return `<svg class="graph" viewBox="0 0 360 360" aria-hidden="true">${links.map((l) => `<path stroke="currentColor" d="M${ids(l).map(pos).join(" L")}"/>`).join("")}${nodes.map((id, i) => `<g transform="translate(${pos(id)})"><circle r="15" fill="currentColor"/><text y="5" fill="var(--paper)" text-anchor="middle">${i + 1}</text></g>`).join("")}</svg><div class="flex">${nodes.map((id, i) => button("open", i + 1 + ". " + e(find(id).title), "chip", id)).join("")}</div>`;
+	return `<svg class="graph" viewBox="0 0 360 360" aria-hidden="true">${links.map((l) => `<path stroke="currentColor" d="M${ids(l).map(pos).join(" L")}"/>`).join("")}${nodes.map((id, i) => `<g data-node="${e(id)}" transform="translate(${pos(id)})"><title>${e(find(id).title)}</title><circle r="15" fill="currentColor"/><text y="5" fill="var(--paper)" text-anchor="middle">${i + 1}</text></g>`).join("")}</svg><div class="flex">${nodes.map((id, i) => button("open", i + 1 + ". " + e(find(id).title), "chip", id)).join("")}</div>`;
 }
 function sources() {
 	const query = $("#filter")?.value.toLowerCase().trim() || "";
 	const type = $("#format")?.value;
 	const since = $("#since")?.valueAsNumber;
-	const matches = list("doc").filter(
-		(x) =>
-			(!type || x.title.toLowerCase().endsWith("." + type)) &&
-			(!since || new Date(x.created).getTime() >= since) &&
-			(x.title.toLowerCase().includes(query) ||
-				x.body.chunks.some((h) => h.text.toLowerCase().includes(query))),
-	);
+	const matches = list("doc")
+		.filter((x) => !$("#pinned")?.checked || x.body.pinned)
+		.filter(
+			(x) =>
+				(!type || x.title.toLowerCase().endsWith("." + type)) &&
+				(!since || new Date(x.created).getTime() >= since) &&
+				(x.title.toLowerCase().includes(query) ||
+					x.body.chunks.some((h) => h.text.toLowerCase().includes(query))),
+		);
 	if (!matches.length)
 		return empty(
 			list("doc").length
@@ -165,6 +210,7 @@ function sources() {
 		).join("");
 	}
 	return matches
+		.sort(pinsFirst)
 		.map((x) => {
 			const match =
 				query &&
@@ -173,48 +219,72 @@ function sources() {
 			const start = Math.max(0, match.text.toLowerCase().indexOf(query) - 50);
 			return (
 				row(x) +
-				`<p class="muted">Page ${e(match.page)} · ${e(match.text.slice(start, start + 200))}</p>`
+				`<p class="muted">Page ${e(match.page)} · ${highlight(match.text.slice(start, start + 200), query)}</p>`
 			);
 		})
 		.join("");
 }
+function highlight(text, query) {
+	const i = text.toLowerCase().indexOf(query);
+	return i < 0
+		? e(text)
+		: e(text.slice(0, i)) +
+				"<mark>" +
+				e(text.slice(i, i + query.length)) +
+				"</mark>" +
+				e(text.slice(i + query.length));
+}
+const pinsFirst = (a, b) => Number(!!b.body.pinned) - Number(!!a.body.pinned);
+const dueCard = (x) =>
+	x.status === "active" || x.status <= new Date().toISOString().slice(0, 10);
+const byDate = (a, b) => (a.body || "9999").localeCompare(b.body || "9999");
+const jump = (k, label, cls = "flat") =>
+	`<button class="${cls}" data-go="${k}">${label}${icon("arrow")}</button>`;
+function today(docs) {
+	const hour = new Date().getHours(),
+		who = state.email
+			.split("@")[0]
+			.split(/[._+-]/)[0]
+			.slice(0, 18);
+	const tasks = list("task")
+			.filter((x) => x.status === "open")
+			.sort(byDate),
+		pending = state.items.filter((x) => x.status === "pending"),
+		cards = list("card").filter(dueCard);
+	const stats = [
+		["Library", docs.length, "Sources"],
+		["Tasks", tasks.length, "Open tasks"],
+		["Flashcards", cards.length, "Due cards"],
+		["Collections", list("collection").length, "Collections"],
+	];
+	const section = (k, title, html) =>
+		`<section class="box"><div class="flex spread"><h2>${title}</h2>${jump(k, "View all")}</div>${html}</section>`;
+	return `<section class="banner">${art}<div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${e(who.charAt(0).toUpperCase() + who.slice(1))}<em>.</em></h1><div class="flex">${add}${jump("Ask", icon("spark") + "Ask archive", "glass")}</div></section>
+ <div class="stats">${stats.map(([k, v, t]) => `<button data-go="${k}"><span class="glyph">${icon(k)}</span><span><b>${v}</b>${t}</span>${icon("arrow")}</button>`).join("")}</div>
+ <div class="columns"><div>${section("Library", docs.some((d) => d.body.pinned) ? "Pinned & recent" : "Latest sources", docs.length ? rows(docs.sort(pinsFirst).slice(0, 5)) : empty("Add your first document, link or note to start your library.") + button("ingest", "Choose a source"))}
+ ${pending.length ? `<section class="box"><h2>For review</h2>${rows(pending)}</section>` : ""}</div>
+ <div>${section("Tasks", "Open tasks", rows(tasks.slice(0, 4), "No open tasks.") + create("task", "New task"))}
+ <section class="box study"><div class="eyebrow">${icon("Flashcards")} Study session</div><h2>${cards.length ? cards.length + " ready for review" : "No cards due"}</h2>${jump("Flashcards", cards.length ? "Start review" : "Open flashcards")}</section></div></div>`;
+}
 function view() {
 	const docs = list("doc");
 	const heading = (action = "") =>
-		`<div class="heading flex spread"><h1>${page}</h1>${action}</div>`;
+		`<div class="heading flex spread"><h1>${icon(page)}${page}</h1>${action}</div>`;
 	switch (page) {
 		case "Today":
-			return `<section class="banner">${art}<div class="eyebrow">${date(Date.now())}</div><h1>Today</h1>${add}</section><div class="columns"><div><section><h2>Latest sources</h2>${rows(docs.slice(0, 5), "Add your first document, link or note to start your library.")}</section><section><h2>Open tasks</h2>${rows(
-				list("task")
-					.filter((x) => x.status === "open")
-					.sort((a, b) => a.body.localeCompare(b.body)),
-				"No open tasks.",
-			)}${create("task", "New task")}</section>
-				${
-					list("task").some((x) => x.status === "done")
-						? `<section><h2>Completed tasks</h2>${list("task")
-								.filter((x) => x.status === "done")
-								.slice(0, 5)
-								.map(row)
-								.join("")}</section>`
-						: ""
-				}
-				</div><section><h2>For review</h2>${rows(
-					state.items.filter((x) => x.status === "pending"),
-					"Suggestions appear here for your approval.",
-				)}</section></div>`;
+			return today(docs);
 		case "Library":
 		case "Search":
 		case "Timeline":
 			return (
 				heading(add) +
-				`<section class="flex"><label class="grow">Filter by title or text<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option></select></label>'}</section><div id="results"></div>`
+				`<section class="flex filters"><label class="grow">Filter by title or text<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label></section><div id="results"></div>`
 			);
 		case "Ask":
 			return (
 				heading() +
 				empty(
-					"Answers quote passages from your library. No external AI model is connected.",
+					"Ask a question and follow each citation back to your original sources.",
 				) +
 				form("ask", area("query", "Question", 1000), "Ask archive") +
 				`<div aria-live="polite">${current ? response(current) : ""}</div><h2>History</h2>` +
@@ -230,9 +300,18 @@ function view() {
 		case "Tasks":
 			return (
 				heading(create("task", "New task")) +
+				'<div class="flex tabs">' +
+				["all", "open", "pending", "done"]
+					.map((t) =>
+						button("filterTasks", t, taskFilter === t ? "selected" : "", t),
+					)
+					.join("") +
+				"</div>" +
 				rows(
-					list("task"),
-					"Add a task or review tasks extracted from documents.",
+					list("task")
+						.filter((t) => taskFilter === "all" || taskFilter === t.status)
+						.sort(byDate),
+					"No tasks here.",
 				)
 			);
 		case "Collections":
@@ -248,30 +327,34 @@ function view() {
 				) +
 				rows(list("memory"), "No preferences saved.")
 			);
-		case "Flashcards":
+		case "Flashcards": {
+			const due = list("card").filter(dueCard),
+				card = due[0];
 			return (
 				heading(create("card", "New card")) +
-				rows(
-					list("card").sort((a, b) => a.status.localeCompare(b.status)),
-					"Create a card to begin reviewing.",
-				)
+				(card
+					? `<section class="box study deck"><div class="eyebrow">Review queue · ${due.length} left</div><h2>${e(card.title)}</h2><details><summary>Show answer</summary><p>${e(card.body)}</p><div class="flex">${button("update", "Again · 1 day", "", card.id + "|again")}${button("update", "Easy · 4 days", "primary", card.id + "|easy")}</div></details></section>`
+					: empty("No cards due for review.")) +
+				"<h2>All cards</h2>" +
+				rows(list("card"), "Create a card to begin reviewing.")
 			);
+		}
 		case "Settings":
 			return (
 				heading() +
-				`<section><h2>Google connections</h2><p>Drive imports only files you select. Calendar shows upcoming events. Both use read-only access.</p>${[
+				`<div class="settings"><section><h2>Google connections</h2><p>Drive imports only files you select. Calendar shows upcoming events. Both use read-only access.</p>${[
 					"drive",
 					"calendar",
 				]
 					.map((service) => {
 						const name = service === "drive" ? "Drive" : "Calendar",
 							connected = (state.google || []).includes(service);
-						return `<div><p><strong>Google ${name}</strong> · ${connected ? "Connected" : "Not connected"}</p><div class="flex">${connected ? button("google-list", service === "drive" ? "Browse Drive" : "View Calendar", "", service) + button("google-disconnect", "Disconnect", "", service) : button("google-connect", "Connect " + name, "", service)}</div></div>`;
+						return `<div class="service flex spread ${connected ? "connected" : ""}"><p><strong>Google ${name}</strong> · ${connected ? "Connected" : "Not connected"}</p><div class="flex">${connected ? button("google-list", service === "drive" ? "Browse Drive" : "View Calendar", "", service) + button("google-disconnect", "Disconnect", "", service) : button("google-connect", "Connect " + name, "", service)}</div></div>`;
 					})
 					.join("")}</section>` +
-				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}</div></section><section><h2>Workspace</h2>${form("switch", field("workspace", "Open or create by name", "text", 60), "Switch workspace")}</section><section><h2>Privacy</h2>${empty("Exported JSON includes your current workspace content in plain text. Keep it private.")}${button("export", "Export JSON")}</section>
+				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}${button("motion", localStorage.motion === "off" ? "Enable motion" : "Reduce motion")}${button("help", "Keyboard shortcuts")}</div></section><section><h2>Workspace</h2>${form("switch", field("workspace", "Open or create by name", "text", 60), "Switch workspace")}</section><section><h2>Privacy</h2>${empty("Exported JSON includes your current workspace content in plain text. Keep it private.")}${button("export", "Export JSON")}</section>
 				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Only documents and preferences will be restored. Preferences need your approval again.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
-				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section>`
+				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section></div>`
 			);
 	}
 }
@@ -279,9 +362,10 @@ function render() {
 	modal.close();
 	root.innerHTML = !state.email
 		? auth()
-		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${menu.map((k, i) => ([4, 9].includes(i) ? "<hr>" : "") + go(k)).join("")}<footer>${e(state.email)}</footer></nav><div><header><div class="grow">${button("settings", e(state.workspace), "flat")}</div><div class="flex">${button("palette", icon("More") + '<span class="desktop">Commands</span>', "flat", "", "Commands")}${theme}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Ask", "Library", "More"].map(go).join("")}</nav></div>`;
+		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${menu.map((k, i) => ([0, 4, 9].includes(i) ? `<div class="navlabel">${i === 0 ? "Workspace" : i === 4 ? "Organize" : "Personal"}</div>` : "") + go(k)).join("")}<footer>${button("help", icon("More") + "Shortcuts", "flat")}</footer></nav><div><header><div class="grow">${button("settings", icon("Collections") + e(state.workspace), "flat workspace")}</div><div class="flex">${button("palette", icon("Search") + '<span class="desktop">Quick find</span><kbd>Ctrl K</kbd>', "quick", "", "Commands")}${button("focus", icon("focus"), "flat desktop", "", "Toggle focus mode")}${theme}${button("settings", e(state.email.charAt(0).toUpperCase()), "avatar", "", "Account settings")}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Ask", "Library", "More"].map(go).join("")}</nav></div>`;
 	document.title = (state.email ? page : "Personal archive") + " · RecallOS";
 	if ($("#results")) $("#results").innerHTML = sources();
+	setTheme();
 	window.scrollTo(0, 0);
 }
 modal.addEventListener("close", () => {
@@ -291,7 +375,7 @@ function show(title, html) {
 	modal.innerHTML = `<div class="flex spread heading"><h2 id="modalTitle" class="grow">${e(title)}</h2>${button("close", icon("close"), "flat", "", "Close")}</div><div role="alert" class="alert"></div>${html}<div role="status"></div>`;
 	modal.showModal();
 	modal.scrollTop = 0;
-	modal.querySelector("input,textarea")?.focus();
+	modal.querySelector("input:not([type=hidden]),textarea")?.focus();
 }
 function problem(msg) {
 	const target = $(modal.open ? "dialog .alert" : ".alert") || $(".notice");
@@ -344,7 +428,7 @@ function createDialog(kind) {
 	)
 		return show(names[kind], empty("Add sources to your library first.") + add);
 	const extra = {
-		task: field("body", "Due date", "date"),
+		task: field("body", "Due date (optional)", "date").replace("required", ""),
 		memory: empty("This will stay pending until you approve it."),
 		card: area("body", "Answer"),
 		edge: "<strong>Choose two sources</strong>",
@@ -374,8 +458,9 @@ function createDialog(kind) {
 function navigate(k) {
 	if (k === "More") return palette();
 	page = k;
+	taskFilter = "all";
 	render();
-	$("#main").focus();
+	$("#main").focus({ preventScroll: true });
 }
 function palette() {
 	show(
@@ -422,6 +507,7 @@ async function googleAction(action, id) {
 		return;
 	busy = true;
 	try {
+		$(".notice").textContent = "Contacting Google…";
 		const data = await api(
 			action.replaceAll("-", "_"),
 			action === "google-import" ? { id } : { service: id },
@@ -462,6 +548,7 @@ async function googleAction(action, id) {
 		problem(err.message);
 	} finally {
 		busy = false;
+		$(".notice").textContent = "";
 	}
 }
 async function run(action, data = {}) {
@@ -474,6 +561,11 @@ async function run(action, data = {}) {
 		b.disabled = true;
 	});
 	try {
+		const filters = Array.from(
+			document.querySelectorAll(".filters input,.filters select"),
+			(el) => [el.id, el.value, el.checked],
+		);
+		const scroll = scrollY;
 		const result = await api(action, data);
 		if (action === "share") {
 			find(data.id).shared = true;
@@ -501,7 +593,19 @@ async function run(action, data = {}) {
 			}
 			if (action === "ingest" || action === "restore") page = "Library";
 		}
+		if (action === "add") taskFilter = "all";
 		render();
+		if (["remove", "pin", "update", "edit_task"].includes(action)) {
+			for (const [key, value, checked] of filters) {
+				const el = $("#" + key);
+				if (el) {
+					el.value = value;
+					el.checked = checked;
+				}
+			}
+			if ($("#results")) $("#results").innerHTML = sources();
+			window.scrollTo(0, scroll);
+		}
 		if (action === "ask")
 			$(".content [aria-live]").scrollIntoView({ block: "nearest" });
 	} catch (err) {
@@ -564,6 +668,13 @@ document.addEventListener("submit", async (ev) => {
 	run(action, data);
 });
 document.addEventListener("click", (ev) => {
+	const node = ev.target.closest("[data-node]");
+	if (node) {
+		document
+			.querySelector('.graph + .flex [data-id="' + node.dataset.node + '"]')
+			?.click();
+		return;
+	}
 	const target = ev.target.closest("button");
 	if (!target || busy) return;
 	const { do: action, id, go } = target.dataset;
@@ -576,10 +687,41 @@ document.addEventListener("click", (ev) => {
 			googleAction(action, id);
 			break;
 		case "theme":
-			localStorage.theme = document.documentElement.classList.toggle("dark")
-				? "dark"
-				: "light";
+			localStorage.theme = glacier() ? "ember" : "glacier";
+			if (
+				document.startViewTransition &&
+				localStorage.motion !== "off" &&
+				!matchMedia("(prefers-reduced-motion: reduce)").matches
+			)
+				document.startViewTransition(setTheme);
+			else setTheme();
+			if (modal.open) modal.close();
 			break;
+		case "motion":
+			localStorage.motion = localStorage.motion === "off" ? "on" : "off";
+			setTheme();
+			target.textContent =
+				localStorage.motion === "off" ? "Enable motion" : "Reduce motion";
+			break;
+		case "pin":
+			run("pin", { id, pinned: !find(id).body.pinned });
+			break;
+		case "filterTasks":
+			taskFilter = id;
+			render();
+			break;
+		case "edit": {
+			const task = find(id);
+			show(
+				"Edit task",
+				form(
+					"edit_task",
+					`<input type="hidden" name="id" value="${e(id)}"><label>Task<input name="title" maxlength="250" required value="${e(task.title)}"></label><label>Due date<input type="date" name="body" value="${e(task.body)}"></label>`,
+					"Save changes",
+				),
+			);
+			break;
+		}
 		case "auth":
 			signup = !signup;
 			render();
@@ -690,7 +832,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("input", (ev) => {
 	const q = ev.target.value?.toLowerCase().trim();
-	if (["filter", "format", "since"].includes(ev.target.id))
+	if (["filter", "format", "since", "pinned"].includes(ev.target.id))
 		$("#results").innerHTML = sources();
 	if (ev.target.id === "commands")
 		document.querySelectorAll(".palette button").forEach((b) => {
@@ -708,7 +850,17 @@ document.addEventListener("keydown", (event) => {
 		if (k === "enter") event.target.closest("form")?.requestSubmit();
 		return;
 	}
-	if (modal.open) return;
+	if (modal.open) {
+		if (k === "escape") {
+			event.preventDefault();
+			modal.close();
+		}
+		if (k === "enter" && event.target.id === "commands") {
+			event.preventDefault();
+			$(".palette button:not([hidden])")?.click();
+		}
+		return;
+	}
 	if (k === "escape") {
 		prefix = 0;
 		document.body.classList.remove("focus");
@@ -743,11 +895,7 @@ document.addEventListener("keydown", (event) => {
 		]?.focus();
 	}
 });
-document.documentElement.classList.toggle(
-	"dark",
-	localStorage.theme === "dark" ||
-		(!localStorage.theme && matchMedia("(prefers-color-scheme:dark)").matches),
-);
+setTheme();
 const googleResult = new URL(location.href).searchParams.get("google");
 if (googleResult) {
 	page = "Settings";
@@ -763,4 +911,7 @@ if (googleResult) {
 				: "Google connection was not completed. Try again.";
 	const status = document.querySelector(".notice");
 	status.textContent = message;
+	setTimeout(() => {
+		if (status.textContent === message) status.textContent = "";
+	}, 6000);
 }

@@ -1,11 +1,12 @@
-﻿# RecallOS • 2026-12-18
+# RecallOS • 2026-12-18
 
 F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-eval.txt](test-reports/2026-12-18-eval.txt). TESTED is limited to the named capability. See [limitations](LIMITATIONS.md) and [outstanding suites](TESTING.md).
 
 | Capability | Status | Evidence and boundary |
 |---|---|---|
 | Clean install, typecheck, lint, audit | TESTED | F |
-| Responsive interface and accessibility | PARTIAL | F, desktop journeys and Today widths only |
+| Responsive interface and accessibility | PARTIAL | [Dark UI checks](test-reports/2026-12-18-dark-ui.txt), automated desktop checks and Today widths only |
+| Pins, task edits, reopening and review queue | TESTED | [Chrome journeys](test-reports/2026-12-18-dark-ui.txt) |
 | Accounts and workspaces | PARTIAL | F, local password and ownership only |
 | Local restart and account purge | TESTED | F |
 | Authorization and security | PARTIAL | F, selected RLS, CSRF, upload, injection and SSRF cases, no member matrix |
@@ -24,5 +25,3 @@ F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-e
 | Google Drive and Calendar | PARTIAL | 2026-12-18-google-routes.txt, simulated provider only |
 | Promises, advanced insights and GitHub ingestion | PLANNED | No complete workflows |
 | Hosted deployment | PARTIAL | 2026-12-18-hosted.txt, smoke tests only |
-
-

@@ -1,4 +1,4 @@
-﻿import { zipSync, strToU8 } from "fflate";
+import { zipSync, strToU8 } from "fflate";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -155,6 +155,31 @@ test("E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and 
 		assert.equal(await page.locator("dialog img").count(), 0);
 		await click("[data-do=close]");
 	});
+	await t.test(
+		"Pinned sources persist, filter and open from Quick Find",
+		async () => {
+			await nav("Library");
+			await click('.row:has-text("cost.csv") [data-do=pin]');
+			await at(".pinned").waitFor();
+			await page.reload();
+			await nav("Library");
+			await click("#pinned");
+			assert.equal(await page.locator("#results .row").count(), 1);
+			assert.match(await at("#results").innerText(), /cost.csv/);
+			await page.keyboard.press("Control+k");
+			await at("#commands").fill("memo");
+			await page.keyboard.press("Escape");
+			assert.equal(await at("dialog").isVisible(), false);
+			await page.keyboard.press("Control+k");
+			await at("#commands").fill("cost.csv");
+			await page.keyboard.press("Enter");
+			assert.match(await at("dialog").innerText(), /Aurora/);
+			await click("[data-do=close]");
+			await click(".pinned");
+			await at(".pinned").waitFor({ state: "detached" });
+			assert.match(await at("#results").innerText(), /No matching/);
+		},
+	);
 	await t.test("E2E-04 task confirmation and completion", async () => {
 		await nav("Tasks");
 		await page.getByText("Confirm", { exact: true }).click();
@@ -164,6 +189,56 @@ test("E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and 
 		await nav("Tasks");
 		await at('.row:has-text("done")').waitFor();
 	});
+	await t.test("Edit, reopen and filter a completed task", async () => {
+		await click("[data-do=edit]");
+		await at("dialog [name=title]").fill("Review invoice");
+		await at("dialog [name=body]").fill("2030-02-01");
+		await click("dialog .primary");
+		await at('.row:has-text("2030-02-01")').waitFor();
+		await page.getByText("Reopen", { exact: true }).click();
+		await at('.row:has-text("Mark done")').waitFor();
+		await click(".tabs [data-id=done]");
+		assert.equal(await page.locator(".row").count(), 0);
+		await click(".tabs [data-id=open]");
+		assert.match(await at(".row").innerText(), /Review invoice/);
+	});
+	await t.test("Due queue advances after rating a card", async () => {
+		await nav("Flashcards");
+		await click("[data-do=create]");
+		await at("dialog [name=title]").fill("Capital of Iceland?");
+		await at("dialog [name=body]").fill("Reykjavík");
+		await click("dialog .primary");
+		await click(".deck summary");
+		assert.match(await at(".deck").innerText(), /Reykjavík/);
+		await click(".deck button.primary");
+		await at(".deck").waitFor({ state: "detached" });
+		assert.match(await at(".card").innerText(), /Next review/);
+	});
+	await t.test(
+		"Dark themes and motion preference survive a reload",
+		async () => {
+			await nav("Settings");
+			await click("[data-do=motion]");
+			await click("header .tone");
+			await page.reload();
+			await at(".banner").waitFor();
+			assert.equal(
+				await page.evaluate(
+					() =>
+						document.documentElement.matches(".glacier.still") &&
+						getComputedStyle(document.documentElement).colorScheme === "dark",
+				),
+				true,
+			);
+			await click("header .tone");
+			assert.equal(
+				await page.evaluate(
+					() => getComputedStyle(document.documentElement).colorScheme,
+				),
+				"dark",
+			);
+		},
+	);
 	await t.test("E2E-06 collection private window and revocation", async () => {
 		await nav("Collections");
 		await click("[data-do=create]");
