@@ -1,8 +1,8 @@
 Command node --test google-oauth.test.ts google-store.test.ts on Windows, Node v26.13.1, npm 11.20.0
-✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (5.8704ms)
-✔ Google token exchange checks granted scope and does not accept a denied permission (31.5021ms)
-✔ OAuth tokens are encrypted with random nonces and authenticated (1.3115ms)
-✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (2572.5893ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.557ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (30.3287ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.2159ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (2928.4961ms)
 ℹ tests 4
 ℹ suites 0
 ℹ pass 4
@@ -10,5 +10,5 @@ Command node --test google-oauth.test.ts google-store.test.ts on Windows, Node v
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2969.3447
+ℹ duration_ms 3323.1273
 Exit 0. NOT RUN suites listed in docs/TESTING.md

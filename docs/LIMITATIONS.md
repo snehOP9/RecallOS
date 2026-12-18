@@ -6,6 +6,11 @@ RecallOS runs at https://recallos-ecru.vercel.app backed by Neon. It remains a p
 2. Retrieval uses term overlap and hashed trigrams. No live Gemini, semantic encoder, streaming generation, conversational reasoning or claim-level verifier is configured. Answers quote retrieved passages and can be incomplete or misleading. The supplied API key was shared in chat and should be replaced before use.
 3. Processing has reduced upload limits, no resumable jobs, antivirus, original downloads or OCR. Parser limits cannot eliminate resource exhaustion. URL imports accept public text and HTML. JSON import restores documents and preferences only.
 4. Preferences are approved and displayed alongside answers, with no consolidation or personalization. Task extraction uses limited English date rules. Graph suggestions use shared words, and flashcards use fixed intervals. Promise resolution, briefing, decision reconstruction, temporal snapshots and many insight features are not built.
-5. Google Drive, Calendar and GitHub OAuth integrations, comprehensive hosted security testing, performance monitoring, full accessibility review and independent evaluation remain outstanding. Google and GitHub OAuth credentials were not yet supplied.
+5. GitHub OAuth ingestion, live Google consent verification, comprehensive hosted security testing, performance monitoring, full accessibility review and independent evaluation remain outstanding. GitHub OAuth credentials were not yet supplied.
 
 Gmail, Notion, audio transcription, automation, larger teams, native apps, collaborative editing and a marketplace are outside this release. See TESTING.md and STATUS.md for verification details.
+
+## Google Drive and Calendar
+
+In Settings, connect Drive or Calendar separately. RecallOS requests read-only scopes. Drive lists up to 50 files and imports individually selected PDF, DOCX, TXT, Markdown, CSV and Google Docs as text, with a 3 MiB limit. Calendar displays up to 30 upcoming events from the primary calendar. There is no automatic sync or pagination. Tokens are encrypted in Neon and refreshed when requested. Disconnect attempts Google revocation. Deleting a RecallOS account removes stored tokens but does not call Google's revocation endpoint. Review and revoke app access in your Google account if needed. Google consent, real API data and provider revocation have not yet been verified live.
+

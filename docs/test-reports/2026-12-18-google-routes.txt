@@ -1,0 +1,15 @@
+Command node --test google-api.test.ts google-oauth.test.ts google-store.test.ts on Windows, Node v26.13.1, npm 11.20.0
+✔ Google API flow rejects replay and imports a selected source with scoped consent (3320.6692ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.7636ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (34.9025ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.3016ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3205.8462ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4068.8325
+Exit 0. NOT RUN suites listed in docs/TESTING.md

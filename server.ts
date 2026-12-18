@@ -1,5 +1,11 @@
 ﻿import { parseFile } from "./parser.ts";
 import { due, shared } from "./extras.ts";
+import {
+	startGoogle,
+	finishGoogle,
+	googleRead,
+	disconnectGoogle,
+} from "./google-store.ts";
 import { randomBytes } from "node:crypto";
 import { piece } from "./core.ts";
 import { createServer } from "node:http";
@@ -20,6 +26,14 @@ const email = z.email().max(254).toLowerCase();
 const title = field(250);
 const credentials = { email, password: z.string().min(12).max(128) };
 const request = z.union([
+	z.strictObject({
+		action: z.enum(["google_connect", "google_list", "google_disconnect"]),
+		service: z.enum(["drive", "calendar"]),
+	}),
+	z.strictObject({
+		action: z.literal("google_import"),
+		id: z.string().regex(/^[\w-]{1,200}$/),
+	}),
 	z.strictObject({ action: z.enum(["share", "revoke"]), id: z.uuid() }),
 	z.strictObject({
 		action: z.literal("restore"),
@@ -391,6 +405,40 @@ export async function handlerFor(
 						).split(",")[0],
 					60,
 				);
+			const gConfig = () => {
+				const {
+					GOOGLE_CLIENT_ID,
+					GOOGLE_CLIENT_SECRET,
+					GOOGLE_TOKEN_ENCRYPTION_KEY,
+				} = process.env;
+				if (
+					!hosted ||
+					!GOOGLE_CLIENT_ID ||
+					!GOOGLE_CLIENT_SECRET ||
+					!GOOGLE_TOKEN_ENCRYPTION_KEY
+				)
+					throw new Fault(503, "Google integration is not configured.");
+				return {
+					clientId: GOOGLE_CLIENT_ID,
+					clientSecret: GOOGLE_CLIENT_SECRET,
+					encryptionKey: GOOGLE_TOKEN_ENCRYPTION_KEY,
+					redirect:
+						"https://recallos-ecru.vercel.app/api/oauth/google/callback",
+				};
+			};
+			const incoming = new URL(req.url ?? "/", "https://localhost");
+			if (
+				req.method === "GET" &&
+				incoming.searchParams.get("google_callback") === "1"
+			) {
+				const state = incoming.searchParams.get("state") || "",
+					code = incoming.searchParams.get("code") || "";
+				await finishGoogle(db, state, code, gConfig());
+				res.statusCode = 303;
+				res.setHeader("Location", "/");
+				res.end();
+				return;
+			}
 			const token = hosted
 				? new URL(req.url ?? "/", "https://localhost").searchParams.get("share")
 				: null;
@@ -455,6 +503,47 @@ export async function handlerFor(
 				req.headers.cookie?.match(
 					/(?:^|; *)recall=([a-f0-9]{64})(?:;|$)/,
 				)?.[1] ?? "";
+			if (p.action === "google_connect") {
+				res.end(
+					JSON.stringify({
+						url: await startGoogle(db, key, p.service, gConfig()),
+					}),
+				);
+				return;
+			}
+			if (p.action === "google_list") {
+				const result = await googleRead(db, key, p.service, gConfig());
+				res.end(JSON.stringify(result.data));
+				return;
+			}
+			if (p.action === "google_disconnect") {
+				await disconnectGoogle(db, key, p.service, gConfig());
+				res.end(JSON.stringify({ ok: true }));
+				return;
+			}
+			if (p.action === "google_import") {
+				const result = await googleRead(db, key, "drive", gConfig(), p.id);
+				if (!result.bytes || !result.name)
+					throw new Fault(400, "Unable to read file.");
+				let extracted: Chunk[];
+				try {
+					extracted = await parseFile(result.name, result.bytes);
+				} catch {
+					throw new Fault(400, "Unsupported or unreadable Drive document.");
+				}
+				const resultState = await db.transaction((t) =>
+					run(
+						t,
+						{ action: "ingest", title: result.name!, text: "import" },
+						key,
+						() => {},
+						extracted,
+						result.space,
+					),
+				);
+				res.end(JSON.stringify(resultState));
+				return;
+			}
 			let chunks: Chunk[] | undefined, expected: string | undefined;
 			if (p.action === "ingest") {
 				expected = await db.transaction(

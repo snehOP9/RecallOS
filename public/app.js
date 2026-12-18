@@ -259,6 +259,7 @@ function view() {
 		case "Settings":
 			return (
 				heading() +
+				`<section><h2>Google connections</h2><p>Connect each service with read-only access. Drive imports only files you select. Calendar shows upcoming events.</p><div class="flex">${button("google-connect", "Connect Drive", "", "drive")}${button("google-list", "Browse Drive", "", "drive")}${button("google-disconnect", "Disconnect Drive", "", "drive")}</div><div class="flex">${button("google-connect", "Connect Calendar", "", "calendar")}${button("google-list", "View Calendar", "", "calendar")}${button("google-disconnect", "Disconnect Calendar", "", "calendar")}</div></section>` +
 				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}</div></section><section><h2>Workspace</h2>${form("switch", field("workspace", "Open or create by name", "text", 60), "Switch workspace")}</section><section><h2>Privacy</h2>${empty("Exported JSON includes your current workspace content in plain text. Keep it private.")}${button("export", "Export JSON")}</section>
 				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Only documents and preferences will be restored. Preferences need your approval again.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
 				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section>`
@@ -401,6 +402,57 @@ async function api(action, data = {}) {
 		throw Error(result.error || "Request failed. Try again.");
 	return result;
 }
+async function googleAction(action, id) {
+	if (busy) return;
+	if (
+		action === "google-disconnect" &&
+		!confirm(
+			"Disconnect Google and revoke its access? This may also disconnect the other Google service.",
+		)
+	)
+		return;
+	busy = true;
+	try {
+		const data = await api(
+			action.replaceAll("-", "_"),
+			action === "google-import" ? { id } : { service: id },
+		);
+		if (action === "google-connect") {
+			const url = new URL(data.url);
+			if (url.origin !== "https://accounts.google.com")
+				throw Error("Invalid authorization URL.");
+			location.assign(url.href);
+			return;
+		}
+		if (action === "google-import") {
+			state = data;
+			page = "Library";
+			render();
+			return;
+		}
+		if (action === "google-disconnect") {
+			show("Google disconnected", "<p>Access was revoked.</p>");
+			return;
+		}
+		const items = data.files || data.items || [];
+		show(
+			id === "drive" ? "Google Drive" : "Upcoming calendar events",
+			items.length
+				? items
+						.map((x) =>
+							id === "drive"
+								? `<div class="row"><span class="grow">${e(x.name)}<small>${e(x.mimeType)}</small></span>${button("google-import", "Import", "", x.id)}</div>`
+								: `<div class="row"><span>${e(x.summary || "Untitled event")}<small>${e(x.start?.dateTime || x.start?.date || "")}</small></span></div>`,
+						)
+						.join("")
+				: "<p>No items found.</p>",
+		);
+	} catch (err) {
+		problem(err.message);
+	} finally {
+		busy = false;
+	}
+}
 async function run(action, data = {}) {
 	if (busy) return;
 	busy = true;
@@ -506,6 +558,12 @@ document.addEventListener("click", (ev) => {
 	const { do: action, id, go } = target.dataset;
 	if (go) return navigate(go);
 	switch (action) {
+		case "google-connect":
+		case "google-list":
+		case "google-disconnect":
+		case "google-import":
+			googleAction(action, id);
+			break;
 		case "theme":
 			localStorage.theme = document.documentElement.classList.toggle("dark")
 				? "dark"
