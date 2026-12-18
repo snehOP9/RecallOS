@@ -1,4 +1,4 @@
-﻿import { lookup } from "node:dns/promises";
+import { lookup } from "node:dns/promises";
 import { get as http } from "node:http";
 import { get as https } from "node:https";
 import { inflateRawSync } from "node:zlib";
@@ -416,13 +416,224 @@ function cosine(v: Int16Array, w: Int16Array) {
 	}
 	return x / Math.sqrt(y * z || 1);
 }
+// PDF text can contain a line break at every visual wrap. Keep the original
+// passage in the citation and select full sentences from a normalized copy.
+function sentences(raw: string) {
+	const text = raw
+		.replace(/(\p{Ll})-\s*\n\s*(\p{Ll})/gu, "$1$2")
+		.replace(/\s+/g, " ")
+		.trim();
+	return text
+		.split(/(?<=[.!?])\s+(?=[\p{Lu}\d"'“(])/u)
+		.map((x) => x.trim())
+		.filter(Boolean);
+}
+const literal = (s: string) => s.replaceAll("[", "［").replaceAll("]", "］");
+const overviewRequest =
+	/^(?:(?:please|can you|could you)\s+)?(?:(?:explain|summari[sz]e|outline|describe|break down|give me (?:a |an )?(?:summary|overview)(?: of)?)(?: (?:this|my|the|that|these))?(?: (?:research |uploaded )?(?:paper|document|source|article|file|pdf|report|study|notes?|it|sources))?|(?:what(?:'s| is) (?:this|the|my) (?:paper|document|source|article|pdf|report) about)|(?:summary|overview|key (?:points|takeaways)))(?: in (?:detail|simple terms))?[.!? ]*$/i;
+function brief(d: Source, limit = 5) {
+	let bibliography = false;
+	const choices = d.chunks
+		.flatMap((c, ordinal) => {
+			if (bibliography) return [];
+			const section = c.text.split(
+				/(?:^|\n)\s*(?:[IVX]+\.\s*)?(?:REFERENCES|BIBLIOGRAPHY)\s*(?:\n|\[1\])/i,
+			);
+			bibliography = section.length > 1;
+			const raw = section[0]!;
+			const start = ordinal === 0 ? raw.search(/\babstract\b/i) : -1;
+			return sentences(start >= 0 ? raw.slice(start + 8) : raw).map(
+				(text, index) => ({
+					text: text
+						.replace(/^[\s:—–-]+/, "")
+						.replace(
+							/^(?:[IVX]+\.\s+)?(?:INTRODUCTION|CONCLUSION|RESULTS AND DISCUSSION)\s+/,
+							"",
+						),
+					ordinal,
+					index,
+					c,
+				}),
+			);
+		})
+		.filter(
+			(s) =>
+				s.text.length >= 32 &&
+				s.text.length <= 600 &&
+				!/(?:https?:|doi\.org|@|“.*”|\bvol\. |\bpp\. |\bFig\.\s*\d)/i.test(
+					s.text,
+				),
+		);
+	const categories: [string, RegExp][] = [
+		[
+			"Main idea",
+			/\b(?:proposes?|presents?|aims?|examines?|investigates?|explores?|purpose|objective|introduces?|focuses|designed to)\b/i,
+		],
+		[
+			"Approach",
+			/\b(?:trained|training|algorithm|uses?|dataset|based on|methods?|model|approach|framework|architecture|technique|implemented|pipeline)\b/i,
+		],
+		[
+			"Findings",
+			/\b(?:results?|achiev\w+|accuracy|outperform\w*|demonstrat\w+|improv\w+|found|showed|findings|reduc\w+)\b/i,
+		],
+		[
+			"Limitations & next steps",
+			/\b(?:limitations?|future (?:work|research|studies|scope)|further research|remains? (?:a|an)|constraints?|drawbacks?)\b/i,
+		],
+		[
+			"Takeaway",
+			/\b(?:conclusion|conclude\w*|suggests?|potential|highlights?|implications?|provides?|offers?|demonstrates?)\b/i,
+		],
+	];
+	const used = new Set<string>(),
+		usedPassages = new Set<number>();
+	const picks: {
+		label: string;
+		excerpt: string;
+		ordinal: number;
+		page: number;
+		text: string;
+		id: string;
+		title: string;
+	}[] = [];
+	function pick(label: string, re: RegExp, slot: number) {
+		const rated = choices
+			.filter((s) => !used.has(s.text) && re.test(s.text))
+			.map((s) => {
+				const end = s.ordinal / Math.max(1, d.chunks.length - 1);
+				const score =
+					(usedPassages.has(s.ordinal) ? -3 : 0) +
+					(s.text.length < 330 ? 1 : 0) +
+					(/[.!?]$/.test(s.text) ? 2 : 0) +
+					(/^[A-Z]/.test(s.text) ? 1 : 0) +
+					(slot === 0
+						? 4 * (1 - end) - s.index * 0.1
+						: slot === 1
+							? Number(
+									/\b(?:proposed|we|our|trained|uses|pipeline)\b/i.test(s.text),
+								) *
+									2 +
+								Number(
+									/\b(?:pipeline|training|implemented|evaluated|synthetic)\b/i.test(
+										s.text,
+									),
+								) *
+									2
+							: slot === 2
+								? Number(/\d/.test(s.text)) * 3 +
+									end * 2 +
+									Number(/synthetic/i.test(s.text)) * 3
+								: 3 * end +
+									Number(
+										/(?:this study|proposed system|the study|our results)\s+(?:demonstrates?|suggests?|shows?)/i.test(
+											s.text,
+										),
+									) *
+										5) -
+					(/\[\d+\]|et al\./i.test(s.text) ? 4 : 0);
+				return { s, score };
+			})
+			.sort((a, b) => b.score - a.score);
+		const found = rated[0]?.s;
+		if (!found) return;
+		used.add(found.text);
+		usedPassages.add(found.ordinal);
+		picks.push({
+			label,
+			excerpt: literal(found.text),
+			ordinal: found.ordinal,
+			page: found.c.page,
+			text: found.c.text,
+			id: d.id,
+			title: d.title,
+		});
+	}
+	for (const [i, [label, pattern]] of categories.entries()) {
+		if (picks.length >= limit) break;
+		pick(label, pattern, i);
+		if (i === 0 && !picks.length) pick("Opening", /./, 0);
+	}
+	while (picks.length < Math.min(limit, 3) && used.size < choices.length) {
+		const previous = picks.length;
+		pick("Key detail", /./, 1);
+		if (picks.length === previous) break;
+	}
+	if (!picks.length && d.chunks.length) {
+		const c = d.chunks[0]!;
+		picks.push({
+			label: "Opening",
+			excerpt: literal(c.text.slice(0, 500)),
+			ordinal: 0,
+			page: c.page,
+			text: c.text,
+			id: d.id,
+			title: d.title,
+		});
+	}
+	return picks;
+}
+function overview(query: string, docs: Source[], compare: boolean) {
+	const paper = /\b(?:paper|study|research)\b/i.test(query);
+	const rank = (d: Source) =>
+		Number(/research|paper|study/i.test(d.title)) * 2 +
+		Number(/abstract/i.test(d.chunks[0]?.text ?? "")) * 4 +
+		Number(d.chunks.length > 2);
+	const selected = compare
+		? docs.slice(0, 2)
+		: [paper ? [...docs].sort((a, b) => rank(b) - rank(a))[0]! : docs[0]!];
+	const passages = selected.flatMap((d) => brief(d, compare ? 3 : 5));
+	const hits = passages.map((p, i) => ({
+		...p,
+		sim: 0,
+		lexical: 0,
+		coverage: 0,
+		lexicalRank: 0,
+		vectorRank: 0,
+		score: 0,
+		position: i + 1,
+	}));
+	return {
+		kind: compare ? "comparison" : "overview",
+		text: passages
+			.map(
+				(p, i) =>
+					(compare ? p.title + " · " : "") +
+					p.label +
+					"\n“" +
+					p.excerpt +
+					"” [c" +
+					(i + 1) +
+					"]",
+			)
+			.join("\n\n"),
+		hits,
+	};
+}
+
 export function answer(
 	query: string,
 	docs: Source[],
 	mode = "hybrid",
 	threshold = 0.5,
 ) {
-	const q = [...new Set(terms(query))],
+	if (docs.length && (mode === "compare" || overviewRequest.test(query.trim())))
+		return overview(query, docs, mode === "compare");
+	const queryTerms = terms(query).filter(
+		(t) =>
+			![
+				"explain",
+				"please",
+				"describe",
+				"summarize",
+				"summarise",
+				"this",
+				"give",
+				"detail",
+				"details",
+			].includes(t),
+	);
+	const q = [...new Set(queryTerms)],
 		v = vector(query);
 	const candidates = docs.flatMap((d) =>
 		d.chunks.map((c, ordinal) => {
@@ -484,13 +695,13 @@ export function answer(
 		.filter((c) => !seen.has(c.text) && seen.add(c.text))
 		.slice(0, 10);
 	const lines = hits.slice(0, 3).map((h, i) => {
-		const sentences = h.text.split(/(?<=[.!?])\s+|\n+/);
+		const lines = sentences(h.text);
 		const count = (s: string) => terms(s).filter((t) => q.includes(t)).length;
-		const best = sentences.reduce((a, b) => (count(a) >= count(b) ? a : b));
+		const best = lines.reduce((a, b) => (count(a) >= count(b) ? a : b), "");
 		return (
 			"“" +
-			best.slice(0, 380).replaceAll("[", "［").replaceAll("]", "］") +
-			(best.length > 380 ? "…" : "") +
+			best.slice(0, 800).replaceAll("[", "［").replaceAll("]", "］") +
+			(best.length > 800 ? "…" : "") +
 			"” [c" +
 			(i + 1) +
 			"]"

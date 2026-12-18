@@ -12,11 +12,12 @@ const text={'text/plain':{schema:str},'text/html':{schema:str}}
 const ok=content=>({description:'Success',content})
 const error=description=>({description,content:json(object({error:str}))})
 const paths={}
-for(const [path,mime] of [['/','text/html'],['/app.js','text/javascript'],['/scene.js','text/javascript'],['/mark.svg','image/svg+xml'],['/space-grotesk.woff2','font/woff2'],['/dm-sans.woff2','font/woff2'],['/style.css','text/css']])paths[path]={get:{responses:{200:ok({[mime]:{schema:str}})}}}
+for(const [path,mime] of [['/','text/html'],['/app.js','text/javascript'],['/scene.js','text/javascript'],['/import.js','text/javascript'],['/mark.svg','image/svg+xml'],['/space-grotesk.woff2','font/woff2'],['/dm-sans.woff2','font/woff2'],['/style.css','text/css']])paths[path]={get:{responses:{200:ok({[mime]:{schema:str}})}}}
 paths['/share/{token}']={get:{parameters:[{in:'path',name:'token',required:true,schema:{type:'string',pattern:'^[a-f0-9]{64}$'}}],responses:{200:ok(text),404:error('Invalid, expired or revoked')}}}
 const state=object({email:str,workspace:str,items:array(object({id:str,kind:str,title:str,status:str,body:{},created:str,shared:{type:'boolean'}}))})
-const answer=object({text:str,hits:array(object({id:str,title:str,text:str,page:num,score:num,lexicalRank:num,vectorRank:num})),preferences:array(str)})
-paths['/api']={post:{description:'Cookie required except signup, login and logged-out state. Exact origin required.',security:[{}, {session:[]}],requestBody:{required:true,content:json(body)},responses:{200:ok(json({anyOf:[state,answer,object({path:str}),object({email:{const:''}})]})),400:error('Invalid input or duplicate'),401:error('Authentication required'),403:error('Origin, host or type'),404:error('Unknown item'),413:error('Body limit'),429:error('Rate limit'),500:error('Internal error')}}}
+const answerBase=object({text:str,hits:array(object({id:str,title:str,text:str,page:num,score:num,lexicalRank:num,vectorRank:num})),preferences:array(str)})
+const answer={...answerBase,properties:{...answerBase.properties,kind:{enum:['overview','comparison']},source:str,compare:str}}
+paths['/api']={post:{description:'Cookie required except signup, login and logged-out state. Exact origin required.',security:[{}, {session:[]}],requestBody:{required:true,content:json(body)},responses:{200:ok(json({anyOf:[state,answer,object({path:str}),object({email:{const:''}})]})),400:error('Invalid input or duplicate'),401:error('Authentication required'),403:error('Origin, host or type'),404:error('Unknown item'),409:error('Workspace changed'),413:error('Body limit'),429:error('Rate limit'),500:error('Internal error')}}}
 writeFileSync('docs/openapi.yaml',JSON.stringify({openapi:'3.1.0',info:{title:'RecallOS',version:'1.0.0'},components:{securitySchemes:{session:{type:'apiKey',in:'cookie',name:'recall'}}},paths},null,2))
 const sql=readFileSync('schema.sql','utf8')
 const links=[]

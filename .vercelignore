@@ -6,3 +6,5 @@ data/
 *.tmp
 .git/
 node_modules/
+public/read/
+reader-fixture-*/

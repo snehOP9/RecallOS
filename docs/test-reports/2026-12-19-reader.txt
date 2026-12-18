@@ -1,0 +1,100 @@
+win32 v26.13.1 Chrome via Playwright Other outstanding checks are listed in docs/TESTING.md
+npm ci
+
+> recallos@1.0.0 postinstall
+> node assets.mjs
+
+
+added 60 packages, and audited 61 packages in 11s
+
+12 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+Exit 0
+npm audit
+found 0 vulnerabilities
+
+Exit 0
+npm run check
+
+> recallos@1.0.0 check
+> tsc && biome lint --diagnostic-level=error . && npm test
+
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3044.2857ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (456.2302ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (223.7625ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (284.8794ms)
+✔ AUT expired session and RATE authentication cap (676.6839ms)
+Signup []
+Navigation ms 435.5
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (4.0957ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (1056.8858ms)
+  ✔ Pinned sources persist, filter and open from Quick Find (442.6812ms)
+  ✔ E2E-04 task confirmation and completion (262.3581ms)
+  ✔ Edit, reopen and filter a completed task (209.0113ms)
+  ✔ Due queue advances after rating a card (237.9717ms)
+  ✔ Dark themes and motion preference survive a reload (302.8054ms)
+  ✔ E2E-06 collection private window and revocation (684.87ms)
+  ✔ Export and import documents (417.9694ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (11441.6948ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (780.9408ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (4.7075ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (51.319ms)
+✔ Word heading and inline formatting (5.4324ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (2.2491ms)
+✔ CHK-3 CSV headers repeat (5.8835ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.4798ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (14.8132ms)
+✔ INJ literal source data across 56 document and HTML pairs (12.8249ms)
+✔ Conflicting sources remain visible with separate citations (0.6087ms)
+✔ AI-3 absent topic has no evidence (0.2921ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (49.3469ms)
+✔ Google API flow rejects replay and imports a selected source with scoped consent (3359.3075ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (7.1208ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (32.0951ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.2864ms)
+✔ Settings shows saved Google connection separately for each service (5869.2263ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (2841.2833ms)
+after purge items 0
+after purge users 0
+after purge sessions 0
+after purge spaces 0
+✔ Local disk archive survives server restart and purge removes every row (5149.2726ms)
+✔ Paper overviews join wrapped lines, keep citations and skip bibliography (14.4241ms)
+✔ Reader journey with a scanned PDF, image, multi-file upload, comparison and study card (13502.9659ms)
+✔ TSK-1 Friday relative to dated note (2.8509ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2996.7693ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58700.29
+Checked 26 files in 40ms. No fixes applied.
+
+Exit 0

@@ -1,4 +1,4 @@
-# RecallOS • 2026-12-18
+# RecallOS • 2026-12-19
 
 F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-eval.txt](test-reports/2026-12-18-eval.txt). TESTED is limited to the named capability. See [limitations](LIMITATIONS.md) and [outstanding suites](TESTING.md).
 
@@ -10,6 +10,7 @@ F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-e
 | Accounts and workspaces | PARTIAL | F, local password and ownership only |
 | Local restart and account purge | TESTED | F |
 | Authorization and security | PARTIAL | F, selected RLS, CSRF, upload, injection and SSRF cases, no member matrix |
+| Browser OCR, batch review, cited outlines, comparison and study cards | TESTED | [Reader run](test-reports/2026-12-19-reader.txt), Chrome and synthetic English fixtures |
 | PDF, DOCX, CSV, Markdown, TXT and notes | PARTIAL | F, reduced limits, no resilient jobs |
 | Web ingestion | PARTIAL | F, simulated network only |
 | Local hybrid ranking and abstention | TESTED | F and E |

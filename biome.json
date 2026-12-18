@@ -1,4 +1,4 @@
-﻿{
+{
 	"files": {
 		"includes": [
 			"*.ts",
@@ -7,7 +7,8 @@
 			"public/**/*.html",
 			"package.json",
 			"tsconfig.json",
-			"biome.json"
+			"biome.json",
+			"!public/read/**"
 		]
 	}
 }

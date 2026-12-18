@@ -146,7 +146,7 @@ function row(x) {
 		card: "Flashcards",
 		memory: "Memory",
 	}[kind];
-	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), "link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
+	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), "link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) + (body.ocr ? " · OCR" : "") : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
  ${kind === "doc" ? button("pin", icon("pin"), "flat " + (body.pinned ? "pinned" : ""), id, body.pinned ? "Unpin" : "Pin") : ""}
 ${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task") : ""}
 ${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div class="flex">${update("again", "Again")}${update("easy", "Easy")}</div></details>` : ""}
@@ -156,14 +156,77 @@ ${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div cla
 }
 const rows = (xs, t) => (xs.length ? xs.map(row).join("") : empty(t));
 function response(result) {
-	return `<div class="panel"><h3 dir="auto">${e(result.question)}</h3><p dir="auto">${e(result.text)}</p><div class="flex">${result.hits
-		.slice(0, 3)
-		.map((h, i) =>
-			button("hit", `[c${i + 1}] ${e(h.title)} · Page ${e(h.page)}`, "chip", i),
-		)
-		.join("")}</div></div>
+	const citation = (h, i) =>
+		button("hit", `[c${i + 1}] ${e(h.title)} · Page ${e(h.page)}`, "chip", i);
+	const overview = result.kind === "overview" || result.kind === "comparison";
+	const entries = result.hits.map(
+		(h, i) =>
+			`<section class="extract"><div class="flex spread"><h3>${e(h.label)}</h3>${button("studyHit", icon("Flashcards") + "Make card", "flat", i)}</div><p dir="auto">${e(h.excerpt)}</p>${citation(h, i)}</section>`,
+	);
+	const split = result.kind === "comparison";
+	const body = split
+		? `<div class="compare">${[result.source, result.compare].map((id) => `<div><h3>${e(find(id)?.title)}</h3>${entries.filter((_, i) => result.hits[i].id === id).join("")}</div>`).join("")}</div>`
+		: entries.join("");
+	return `<div class="panel"><div class="flex spread"><div class="eyebrow">${icon("spark")} ${split ? "Source comparison" : overview ? "Document overview" : "Archive answer"}</div>${button("copyAnswer", "Copy answer", "flat")}</div><h2 dir="auto">${e(result.question)}</h2>
+ ${overview ? `<small>Selected excerpts from ${split ? "both sources" : e(result.hits[0]?.title)}. Open a citation to check its context.</small>${body}` : `<p dir="auto">${e(result.text)}</p><div class="flex">${result.hits.slice(0, 3).map(citation).join("")}</div>`}</div>
  ${result.preferences?.length ? `<details open><summary>Active preferences</summary>${result.preferences.map((t) => `<p>${e(t)}</p>`).join("")}</details>` : ""}
- ${result.hits.length ? `<details><summary>Retrieval inspector</summary>${result.hits.map((h) => `<p><strong>${e(h.title)}</strong> · ${e(h.score)}</p><p>${e(h.text)}</p>`).join("")}</details>` : ""}`;
+ ${result.hits.length ? `<details><summary>Retrieval inspector</summary>${result.hits.map((h, i) => `<p><strong>[c${i + 1}] ${e(h.title)}</strong> · Page ${e(h.page)} · ${overview ? e(h.label) : "Rank score " + Number(h.score).toFixed(4)}</p><p>${e(h.text)}</p>`).join("")}</details>` : ""}`;
+}
+function askView(docs) {
+	const options = docs
+		.map(
+			(d) =>
+				`<option value="${e(d.id)}" ${current?.source === d.id ? "selected" : ""}>${e(d.title)} · v${e(d.body.version)}</option>`,
+		)
+		.join("");
+	return form(
+		"ask",
+		`<div class="flex"><label class="grow">Search within<select name="source"><option value="">All sources</option>${options}</select></label>${button("overview", icon("spark") + "Explain document", "", "")}${docs.length >= 2 ? button("compare", icon("Constellation") + "Compare two") : ""}</div>${area("query", "Question", 1000)}`,
+		"Ask archive",
+	);
+}
+function startAsk(id) {
+	navigate("Ask");
+	$("[name=source]").value = id;
+	$("[name=query]").focus();
+}
+function explain(docId) {
+	if (!list("doc").length) return source();
+	run("ask", {
+		query: "Explain this document",
+		...(docId ? { source: docId } : {}),
+	});
+}
+function chooseSources(compare) {
+	const docs = list("doc");
+	const sourceId = $("[name=source]").value;
+	const options = docs
+		.map(
+			(d) =>
+				`<option value="${e(d.id)}">${e(d.title)} · v${d.body.version}</option>`,
+		)
+		.join("");
+	show(
+		compare ? "Compare sources" : "Explain a document",
+		form(
+			"ask",
+			`<input name="query" type="hidden" value="${compare ? "Compare these sources" : "Explain this document"}"><label>${compare ? "First source" : "Source"}<select name="source">${options}</select></label>${compare ? `<label>Second source<select name="compare">${options}</select></label>` : ""}`,
+			compare ? "Compare sources" : "Explain document",
+		),
+	);
+	const first = $("dialog [name=source]");
+	if (sourceId) first.value = sourceId;
+	if (compare) {
+		const second = $("dialog [name=compare]");
+		const sync = () => {
+			for (const option of second.options)
+				option.disabled = option.value === first.value;
+			if (second.value === first.value)
+				second.value = docs.find((x) => x.id !== first.value).id;
+		};
+		first.onchange = sync;
+		sync();
+	}
 }
 function graph() {
 	const links = list("edge").filter(
@@ -278,15 +341,15 @@ function view() {
 		case "Timeline":
 			return (
 				heading(add) +
-				`<section class="flex filters"><label class="grow">Filter by title or text<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label></section><div id="results"></div>`
+				`<section class="flex filters"><label class="grow">Filter by title or text<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option><option>png</option><option>jpg</option><option>jpeg</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label></section><div id="results"></div>`
 			);
 		case "Ask":
 			return (
 				heading() +
 				empty(
-					"Ask a question and follow each citation back to your original sources.",
+					"Ask across your library or choose a source for a cited overview.",
 				) +
-				form("ask", area("query", "Question", 1000), "Ask archive") +
+				askView(docs) +
 				`<div aria-live="polite">${current ? response(current) : ""}</div><h2>History</h2>` +
 				rows(list("chat"), "Your questions will appear here.")
 			);
@@ -382,12 +445,152 @@ function problem(msg) {
 	target.textContent = msg;
 	target.scrollIntoView({ block: "nearest" });
 }
+
+async function indexFiles(files, force) {
+	if (busy || !files.length) return;
+	if (files.length > 10) return problem("Choose up to 10 files at once.");
+	const ctrl = new AbortController(),
+		signal = ctrl.signal;
+	busy = true;
+	const results = [];
+	let timedOut = false;
+	let saved = 0;
+	const stop = () => ctrl.abort();
+	modal.addEventListener("cancel", stop);
+	const draw = (i, file) => {
+		modal.innerHTML =
+			'<div class="flex spread heading"><h2 id="modalTitle">Import sources</h2><button type="button" id="stopImport">Cancel</button></div><div class="eyebrow">File ' +
+			(i + 1) +
+			" of " +
+			files.length +
+			'</div><h3 class="filename">' +
+			e(file.name) +
+			'</h3><progress aria-label="Import progress" max="' +
+			files.length +
+			'" value="' +
+			i +
+			'"></progress><p role="status">Preparing file…</p><div id="preview"></div>';
+		modal.querySelector("#stopImport").onclick = stop;
+	};
+	try {
+		for (const [i, file] of files.entries()) {
+			if (signal.aborted) break;
+			draw(i, file);
+			const status = modal.querySelector("[role=status]");
+			const progress = (txt) => {
+				status.textContent = txt;
+			};
+			let timer;
+			try {
+				const data = await Promise.race([
+					window.prepareSource(file, force, progress, signal),
+					new Promise((_, reject) => {
+						signal.addEventListener("abort", () => reject(Error("Cancelled")), {
+							once: true,
+						});
+						timer = setTimeout(() => {
+							timedOut = true;
+							reject(Error("Reading took too long. Split this file or retry."));
+							stop();
+						}, 300000);
+					}),
+				]);
+				clearTimeout(timer);
+				if (data.pages) data.workspace = state.workspace;
+				const confidence = data.confidence;
+				delete data.confidence;
+				if (data.ocr) {
+					progress(
+						"Review the recognized text before saving. Correct any errors below. Only text will be indexed.",
+					);
+					const box = modal.querySelector("#preview");
+					box.innerHTML =
+						data.pages
+							.map(
+								(t, j) =>
+									"<label>Page " +
+									(j + 1) +
+									(confidence.some((v) => v.page === j + 1)
+										? " · OCR confidence " +
+											confidence.find((v) => v.page === j + 1).score +
+											"%"
+										: "") +
+									'<textarea rows="6" maxlength="200000">' +
+									e(t) +
+									"</textarea></label>",
+							)
+							.join("") +
+						'<div class="flex"><button id="confirmScan" class="primary">Save recognized text</button><button id="skipScan">Skip file</button></div>';
+					const ok = await new Promise((resolve) => {
+						$("#confirmScan").onclick = () => resolve(true);
+						$("#skipScan").onclick = () => resolve(false);
+						signal.addEventListener("abort", () => resolve(false), {
+							once: true,
+						});
+					});
+					if (!ok) {
+						results.push([file.name, "Skipped"]);
+						continue;
+					}
+					data.pages = Array.from(
+						box.querySelectorAll("textarea"),
+						(t) => t.value,
+					);
+					box.replaceChildren();
+				}
+				if (signal.aborted) break;
+				progress("Indexing…");
+				$("#stopImport").textContent = "Stop after file";
+				state = await api("ingest", data);
+				current = null;
+				saved++;
+				results.push([file.name, "Indexed"]);
+			} catch (error) {
+				if (!state.email) return;
+				results.push([
+					file.name,
+					signal.aborted && !timedOut
+						? "Stopped"
+						: error.message ||
+							"Could not read this file. Try a different format.",
+				]);
+			} finally {
+				clearTimeout(timer);
+			}
+		}
+	} finally {
+		modal.removeEventListener("cancel", stop);
+		busy = false;
+		if (state.email) {
+			if (saved) {
+				page = "Library";
+				render();
+			} else if (signal.aborted && !timedOut) modal.close();
+			else source();
+			if (
+				results.length &&
+				saved < files.length &&
+				(!signal.aborted || timedOut)
+			) {
+				const report = results
+					.map(([name, msg]) => name + " — " + msg)
+					.join("\n");
+				if (saved)
+					show(
+						"Indexed " + saved + " of " + files.length,
+						"<p>" + e(report) + "</p>" + add,
+					);
+				else problem(report);
+			}
+		}
+	}
+}
 function source(tab = "file") {
 	const tabs = { file: "File", note: "Note", url: "Web page" };
 	const forms = {
 		file: form(
 			"file",
-			'<label>PDF, DOCX, TXT, Markdown or CSV · up to 3 MiB<input type="file" name="file" required accept=".pdf,.docx,.txt,.md,.csv"></label>',
+			'<label class="dropzone">Choose files or drop them here<input type="file" name="file" required multiple accept=".pdf,.docx,.txt,.md,.csv,.jpg,.jpeg,.png"><small>Up to 10 files · PDF 25 MiB · PNG or JPEG 10 MiB · DOCX, TXT, Markdown or CSV 3 MiB each</small></label><label><input type="checkbox" name="scan"> Scan every PDF page</label><small>English text recognition runs on this device for images and PDF pages without text. Review up to 25 scanned pages per file.</small>',
 			"Index file",
 		),
 		note: form(
@@ -491,7 +694,13 @@ async function api(action, data = {}) {
 		render();
 		throw Error("Please sign in again.");
 	}
-	const result = await res.json();
+	const result = await res.json().catch(() => {
+		throw Error(
+			res.status === 413
+				? "This request exceeds the upload limit. Split the file and retry."
+				: "The server did not respond correctly. Reload before trying again.",
+		);
+	});
 	if (!res.ok || result.error)
 		throw Error(result.error || "Request failed. Try again.");
 	return result;
@@ -565,6 +774,7 @@ async function run(action, data = {}) {
 			document.querySelectorAll(".filters input,.filters select"),
 			(el) => [el.id, el.value, el.checked],
 		);
+		const previous = current;
 		const scroll = scrollY;
 		const result = await api(action, data);
 		if (action === "share") {
@@ -593,6 +803,14 @@ async function run(action, data = {}) {
 			}
 			if (action === "ingest" || action === "restore") page = "Library";
 		}
+		if (action === "add" && data.kind === "card" && page === "Ask") {
+			current = previous;
+			$(".notice").textContent = "Card saved to Flashcards";
+			setTimeout(() => {
+				if ($(".notice").textContent === "Card saved to Flashcards")
+					$(".notice").textContent = "";
+			}, 2500);
+		}
 		if (action === "add") taskFilter = "all";
 		render();
 		if (["remove", "pin", "update", "edit_task"].includes(action)) {
@@ -607,7 +825,7 @@ async function run(action, data = {}) {
 			window.scrollTo(0, scroll);
 		}
 		if (action === "ask")
-			$(".content [aria-live]").scrollIntoView({ block: "nearest" });
+			$(".content [aria-live]").scrollIntoView({ block: "start" });
 	} catch (err) {
 		notice.textContent = "";
 		problem(err.message);
@@ -639,15 +857,11 @@ document.addEventListener("submit", async (ev) => {
 			);
 		}
 	}
-	if (action === "file") {
-		const file = data.file;
-		if (file.size > 3145728) return problem("Choose a file up to 3 MiB.");
-		const reader = new FileReader();
-		reader.onerror = () => problem("Unable to read file. Try again.");
-		reader.onload = () =>
-			run("ingest", { title: file.name, base64: reader.result.split(",")[1] });
-		reader.readAsDataURL(file);
-		return;
+	if (action === "file")
+		return indexFiles(values.getAll("file"), values.has("scan"));
+	if (action === "ask") {
+		if (!data.source) delete data.source;
+		if (!data.compare) delete data.compare;
 	}
 	if (action === "add") {
 		if (["edge", "collection"].includes(data.kind)) {
@@ -784,17 +998,77 @@ document.addEventListener("click", (ev) => {
 			run("update", { id: item, status });
 			break;
 		}
+		case "overview": {
+			const chosen = $("[name=source]").value;
+			if (!chosen && list("doc").length > 1) chooseSources(false);
+			else explain(chosen);
+			break;
+		}
+		case "compare":
+			chooseSources(true);
+			break;
+		case "askSource":
+			startAsk(id);
+			break;
+		case "explainSource":
+			startAsk(id);
+			explain(id);
+			break;
+		case "copyAnswer": {
+			const text = [
+				current.question,
+				current.text,
+				...current.hits
+					.slice(0, current.kind ? 6 : 3)
+					.map((h, i) => `[c${i + 1}] ${h.title} · Page ${h.page}`),
+			].join("\n\n");
+			navigator.clipboard
+				.writeText(text)
+				.then(() => {
+					target.textContent = "Copied";
+					setTimeout(() => {
+						target.textContent = "Copy answer";
+					}, 2000);
+				})
+				.catch(() =>
+					problem("Select the answer and copy it with Ctrl or Cmd + C."),
+				);
+			break;
+		}
+		case "studyHit": {
+			const h = current.hits[Number(id)];
+			createDialog("card");
+			$("dialog [name=title]").value = (
+				"What is the " +
+				h.label.toLowerCase() +
+				" in " +
+				h.title +
+				"?"
+			).slice(0, 250);
+			$("dialog [name=body]").value =
+				h.excerpt + "\n\n" + h.title + " · Page " + h.page;
+			break;
+		}
 		case "hit": {
 			const hit = current.hits[Number(id)];
 			show(
 				hit.title,
 				`<h3>Page ${e(hit.page)}</h3><p class="passage" dir="auto">${e(hit.text)}</p>` +
-					(find(hit.id) ? button("open", "Read document", "", hit.id) : ""),
+					(find(hit.id)
+						? button(
+								"open",
+								"Read document",
+								"primary",
+								hit.id + "|" + Number(id),
+							)
+						: ""),
 			);
 			break;
 		}
 		case "open": {
-			const x = find(id);
+			const [sourceId, hitNumber] = id.split("|");
+			const x = find(sourceId);
+			if (!x) return problem("Source unavailable.");
 			if (x.kind === "chat") {
 				current = { ...x.body, question: x.title };
 				page = "Ask";
@@ -802,17 +1076,23 @@ document.addEventListener("click", (ev) => {
 				break;
 			}
 			const query = $("#filter")?.value.toLowerCase().trim();
-			const match = query
-				? x.body.chunks.findIndex((h) => h.text.toLowerCase().includes(query))
-				: -1;
+			const match =
+				hitNumber !== undefined
+					? current.hits[Number(hitNumber)].ordinal
+					: query
+						? x.body.chunks.findIndex((h) =>
+								h.text.toLowerCase().includes(query),
+							)
+						: -1;
 			show(
 				x.title,
-				x.body.chunks
-					.map(
-						(h, i) =>
-							`<section class="${i === match ? "passage" : ""}"><h3>Page ${e(h.page)} · Passage ${i + 1}</h3><p dir="auto">${e(h.text)}</p></section>`,
-					)
-					.join(""),
+				`<div class="flex readerActions">${button("askSource", icon("Ask") + "Ask this source", "", x.id)}${button("explainSource", icon("spark") + "Explain document", "primary", x.id)}</div>` +
+					x.body.chunks
+						.map(
+							(h, i) =>
+								`<section class="${i === match ? "passage" : ""}"><h3>Page ${e(h.page)} · Passage ${i + 1}</h3><p dir="auto">${e(h.text)}</p></section>`,
+						)
+						.join(""),
 			);
 			modal.querySelector(".passage")?.scrollIntoView();
 			break;
@@ -829,6 +1109,14 @@ document.addEventListener("click", (ev) => {
 			setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 		}
 	}
+});
+modal.addEventListener("dragover", (ev) => {
+	if (modal.querySelector(".dropzone")) ev.preventDefault();
+});
+modal.addEventListener("drop", (ev) => {
+	ev.preventDefault();
+	const box = modal.querySelector(".dropzone input");
+	if (box && ev.dataTransfer.files.length) box.files = ev.dataTransfer.files;
 });
 document.addEventListener("input", (ev) => {
 	const q = ev.target.value?.toLowerCase().trim();

@@ -65,7 +65,27 @@ const request = z.union([
 		base64: z.base64().max(4194304),
 	}),
 	z.strictObject({ action: z.literal("ingest"), url: field(2048) }),
-	z.strictObject({ action: z.literal("ask"), query: field(1000) }),
+	z.strictObject({
+		action: z.literal("ask"),
+		query: field(1000),
+		source: z.uuid().optional(),
+		compare: z.uuid().optional(),
+	}),
+	z.strictObject({
+		action: z.literal("ingest"),
+		title,
+		pages: z
+			.array(
+				z
+					.string()
+					.max(200000)
+					.refine((x) => !x.includes("\0")),
+			)
+			.min(1)
+			.max(500),
+		ocr: z.boolean(),
+		workspace: field(60).optional(),
+	}),
 	z.strictObject({ action: z.literal("remove"), id: z.uuid() }),
 	z.strictObject({
 		action: z.literal("update"),
@@ -153,6 +173,8 @@ async function run(
 		).rows[0].id;
 	}
 	if (p.action === "ingest") {
+		if ("workspace" in p && p.workspace !== s.name)
+			throw new Fault(409, "Workspace changed. Reload before importing.");
 		ensure(chunks?.length, "No readable text. Scanned documents need OCR.");
 		const name = "url" in p ? p.url.slice(0, 250) : p.title;
 		const fingerprint = hash(JSON.stringify(chunks.map((c) => c.text)));
@@ -173,7 +195,7 @@ async function run(
 		const id = await put(
 			"doc",
 			name,
-			{ chunks, version },
+			{ chunks, version, ocr: "ocr" in p && p.ocr },
 			"indexed",
 			fingerprint,
 		);
@@ -181,17 +203,23 @@ async function run(
 		const terms = (s: string) =>
 			new Set(s.toLowerCase().match(/\p{L}{6,}/gu) ?? []);
 		const words = terms(text);
+		const suggestions: {
+			kind: string;
+			title: string;
+			body: string;
+			fingerprint?: string;
+		}[] = [];
 		for (const d of docs.slice(0, 30)) {
 			const shared = [...terms(d.body.chunks[0].text)].filter((w) =>
 				words.has(w),
 			);
 			if (shared.length >= 2)
-				await put(
-					"edge",
-					"Shared terms • " + shared.slice(0, 3).join(", ").slice(0, 200),
-					JSON.stringify([id, d.id]),
-					"pending",
-				);
+				suggestions.push({
+					kind: "edge",
+					title:
+						"Shared terms • " + shared.slice(0, 3).join(", ").slice(0, 200),
+					body: JSON.stringify([id, d.id]),
+				});
 		}
 		const tasks = text
 			.split(/\n|(?<=[.!?])\s+/)
@@ -201,12 +229,16 @@ async function run(
 				),
 			);
 		for (const line of new Set(tasks.slice(0, 12)))
-			await put(
-				"task",
-				line.trim().slice(0, 250),
-				due(line, text),
-				"pending",
-				"task:" + id + hash(line),
+			suggestions.push({
+				kind: "task",
+				title: line.trim().slice(0, 250),
+				body: due(line, text),
+				fingerprint: "task:" + id + hash(line),
+			});
+		if (suggestions.length)
+			await t.query(
+				"insert into items(space,kind,title,body,status,fingerprint) select $1,kind,title,to_jsonb(body),'pending',fingerprint from jsonb_to_recordset($2::jsonb) as suggestion(kind text,title text,body text,fingerprint text)",
+				[s.space, JSON.stringify(suggestions)],
 			);
 	}
 	if (p.action === "restore") {
@@ -220,6 +252,7 @@ async function run(
 					.object({
 						version: z.number().int().positive(),
 						pinned: z.boolean().optional(),
+						ocr: z.boolean().optional(),
 						chunks: z
 							.array(
 								z.object({
@@ -238,7 +271,12 @@ async function run(
 				await put(
 					"doc",
 					title.parse(item.title),
-					{ chunks: rebuilt, version: d.version, pinned: d.pinned === true },
+					{
+						chunks: rebuilt,
+						version: d.version,
+						pinned: d.pinned === true,
+						ocr: d.ocr === true,
+					},
 					"indexed",
 					hash(JSON.stringify(rebuilt.map((c) => c.text))),
 				);
@@ -304,7 +342,9 @@ async function run(
 						(i.kind === "doc" &&
 							(r.fingerprint?.startsWith("task:" + i.id) ||
 								(r.kind === "chat" &&
-									r.body.hits.some((h: Item) => h.id === i.id)) ||
+									(r.body.source === i.id ||
+										r.body.compare === i.id ||
+										r.body.hits.some((h: Item) => h.id === i.id))) ||
 								(["edge", "collection"].includes(r.kind) &&
 									r.body.includes(i.id)))),
 				)
@@ -333,10 +373,32 @@ async function run(
 		}
 	}
 	if (p.action === "ask") {
-		const result = answer(
-			p.query,
-			docs.map((d) => ({ id: d.id, title: d.title, chunks: d.body.chunks })),
+		const selected = docs.filter(
+			(d) => !p.source || d.id === p.source || d.id === p.compare,
 		);
+		if (p.source && !docs.some((d) => d.id === p.source))
+			throw new Fault(404, "Choose an available source.");
+		if (
+			p.compare &&
+			(!p.source ||
+				p.source === p.compare ||
+				!docs.some((d) => d.id === p.compare))
+		)
+			throw new Fault(400, "Choose two different sources.");
+		const sources = selected.map((d) => ({
+			id: d.id,
+			title: d.title,
+			chunks: d.body.chunks,
+		}));
+		if (p.compare)
+			sources.sort(
+				(a, b) => Number(b.id === p.source) - Number(a.id === p.source),
+			);
+		const result = {
+			...answer(p.query, sources, p.compare ? "compare" : "hybrid"),
+			source: p.source,
+			compare: p.compare,
+		};
 		await put("chat", p.query, result, "saved");
 		return {
 			...result,
@@ -362,6 +424,7 @@ async function run(
 						? {
 								version: body.version,
 								pinned: body.pinned === true,
+								ocr: body.ocr === true,
 								chunks: body.chunks.map(({ text, page, section }: Chunk) => ({
 									text,
 									page,
@@ -383,6 +446,17 @@ export async function handlerFor(
 		["/style.css", "style.css"],
 		["/app.js", "app.js"],
 		["/scene.js", "scene.js"],
+		["/import.js", "import.js"],
+		...[
+			"pdf.mjs",
+			"pdf.worker.mjs",
+			"tesseract.min.js",
+			"worker.min.js",
+			"tesseract-core-lstm.wasm.js",
+			"tesseract-core-simd-lstm.wasm.js",
+			"tesseract-core-relaxedsimd-lstm.wasm.js",
+			"eng.traineddata.gz",
+		].map((f) => ["/read/" + f, "read/" + f] as [string, string]),
 		["/space-grotesk.woff2", "space-grotesk.woff2"],
 		["/dm-sans.woff2", "dm-sans.woff2"],
 		["/mark.svg", "mark.svg"],
@@ -396,7 +470,7 @@ export async function handlerFor(
 	) => {
 		res.setHeader(
 			"Content-Security-Policy",
-			"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+			"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
 		);
 		res.setHeader("Cache-Control", "no-store");
 		res.setHeader("X-Content-Type-Options", "nosniff");
@@ -520,15 +594,17 @@ export async function handlerFor(
 			if (req.method === "GET" && file) {
 				res.setHeader(
 					"Content-Type",
-					file.endsWith("woff2")
-						? "font/woff2"
-						: file.endsWith("svg")
-							? "image/svg+xml"
-							: file.endsWith("html")
-								? "text/html; charset=utf-8"
-								: file.endsWith("css")
-									? "text/css"
-									: "text/javascript",
+					file.endsWith(".gz")
+						? "application/gzip"
+						: file.endsWith("woff2")
+							? "font/woff2"
+							: file.endsWith("svg")
+								? "image/svg+xml"
+								: file.endsWith("html")
+									? "text/html; charset=utf-8"
+									: file.endsWith("css")
+										? "text/css"
+										: "text/javascript",
 				);
 				res.end(readFileSync("public/" + file));
 				return;
@@ -614,18 +690,38 @@ export async function handlerFor(
 				);
 				if (!expected) throw new Fault(401, "Sign in again.");
 				try {
-					chunks =
-						"url" in p
-							? await web(p.url)
-							: "base64" in p
-								? await parseFile(p.title, Buffer.from(p.base64, "base64"))
-								: chunk(p.text);
-				} catch {
+					if ("pages" in p) {
+						ensure(
+							p.pages.join("").length <= 800000,
+							"Split this file into parts under 800,000 characters.",
+						);
+						chunks = p.pages.flatMap((page, i) => chunk(page, i + 1));
+						ensure(
+							chunks.length,
+							"No readable text was found. Try a clearer scan.",
+						);
+					} else
+						chunks =
+							"url" in p
+								? await web(p.url)
+								: "base64" in p
+									? await parseFile(p.title, Buffer.from(p.base64, "base64"))
+									: chunk(p.text);
+				} catch (err) {
+					if (err instanceof Fault) throw err;
 					throw new Fault(
 						400,
 						"url" in p
 							? "URL blocked or unreachable. Use a public web page."
-							: "Unsupported, unsafe or unreadable file. Check the format and text layer.",
+							: err instanceof Error && err.message === "Busy"
+								? "Two files are being processed. Try again shortly."
+								: /\.pdf$/i.test(p.title)
+									? "No readable PDF text. Try scanning the file from Add source."
+									: /\.csv$/i.test(p.title)
+										? "Check CSV headers, quoting, row lengths and UTF-8 encoding."
+										: /\.docx$/i.test(p.title)
+											? "This Word file could not be read. Save a fresh DOCX without embedded files."
+											: "Use a non-empty UTF-8 text file.",
 					);
 				}
 			}

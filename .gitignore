@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 data/
 .env*
 !.env.example
@@ -9,3 +9,5 @@ data/
 .vercel
 .env*
 Screenshots/
+public/read/
+reader-fixture-*/

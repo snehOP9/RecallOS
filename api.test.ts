@@ -1,4 +1,4 @@
-﻿import { test, before, after } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { serve } from "./server.ts";
@@ -57,6 +57,34 @@ test("ISO document, conversation, memory and workspace isolation incl direct res
 	for (const item of (await a.call("state")).items)
 		await b.call("remove", { id: item.id }, 404);
 	assert.deepEqual((await b.call("state")).items, []);
+	const source = x.items[0].id;
+	await b.call("ask", { query: "Explain this document", source }, 404);
+	await a.call(
+		"ask",
+		{ query: "Compare these sources", source, compare: source },
+		400,
+	);
+	await a.call(
+		"ask",
+		{ query: "Compare these sources", source, compare: randomUUID() },
+		400,
+	);
+	await a.call(
+		"ingest",
+		{ title: "Scan.pdf", pages: ["Text"], ocr: true, workspace: "Other" },
+		409,
+	);
+	await a.call(
+		"ingest",
+		{ title: "Scan.pdf", pages: ["", ""], ocr: true },
+		400,
+	);
+	await a.call(
+		"ingest",
+		{ title: "Scan.pdf", pages: Array(501).fill("a"), ocr: true },
+		400,
+	);
+
 	assert.deepEqual((await b.call("ask", { query: "Topaz" })).hits, []);
 	await b.call(
 		"add",
