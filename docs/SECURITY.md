@@ -14,3 +14,7 @@ Use on a trusted host. Accounts and unencrypted local data are accessible to the
 | Anonymous abuse or cost | Body and request caps, no paid APIs | RATE subset. Global limiter permits local denial of service. |
 
 Privileged code includes schema bootstrap, session and guest lookups. A compromised server can bypass policies. Never grant a client direct SQL access or let it set app.space. No claim of tenant isolation beyond tested cases. Before any remote use review RLS, cookie transport, host validation, parser isolation, disposal, auditing and access controls again.
+
+## Hosted checks, 2026-12-18
+
+The Vercel deployment uses HTTPS, Secure session cookies, an exact allowed host and origin, and a Neon-backed per-address and per-account minute limit. The test-reports/2026-12-18-hosted-isolation.txt run checked two temporary accounts, rejected cross-account item deletion and retrieval, checked CSRF and cookie flags, and tested a collection link and revocation. It does not establish complete tenant isolation or protection against all abuse. Hosted users and operators must review data and privacy requirements. The service has no email verification, password recovery, MFA, malware scanner or independent security assessment. The full workspace is returned to the signed-in client. A compromised server or database owner can bypass RLS.

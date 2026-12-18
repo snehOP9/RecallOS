@@ -18,18 +18,29 @@ export class Fault extends Error {
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function open(path: string) {
 	if (path === "neon") {
-		const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+		const pool = new pg.Pool({
+			connectionString: process.env.DATABASE_URL,
+			max: 4,
+		});
 		return {
 			transaction: async (fn: (t: Transaction) => Promise<any>) => {
 				const client = await pool.connect();
 				try {
 					await client.query("begin");
-					const t = { query: (sql: string, params?: unknown[]) => client.query(sql, params), exec: (sql: string) => client.query(sql) } as unknown as Transaction;
+					const t = {
+						query: (sql: string, params?: unknown[]) =>
+							client.query(sql, params),
+						exec: (sql: string) => client.query(sql),
+					} as unknown as Transaction;
 					const value = await fn(t);
 					await client.query("commit");
 					return value;
-				} catch (error) { await client.query("rollback"); throw error; }
-				finally { client.release(); }
+				} catch (error) {
+					await client.query("rollback");
+					throw error;
+				} finally {
+					client.release();
+				}
 			},
 			close: () => pool.end(),
 			exec: (sql: string) => pool.query(sql),

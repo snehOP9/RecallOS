@@ -323,7 +323,11 @@ async function run(
 		),
 	};
 }
-export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 4317, hosted = false) {
+export async function handlerFor(
+	db: Awaited<ReturnType<typeof open>>,
+	port = 4317,
+	hosted = false,
+) {
 	const files = new Map([
 		["/", "index.html"],
 		["/style.css", "style.css"],
@@ -332,7 +336,10 @@ export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 43
 	let reset = 0,
 		total = 0,
 		auths = 0;
-	return async (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
+	return async (
+		req: import("node:http").IncomingMessage,
+		res: import("node:http").ServerResponse,
+	) => {
 		res.setHeader(
 			"Content-Security-Policy",
 			"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -342,12 +349,54 @@ export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 43
 		res.setHeader("Referrer-Policy", "no-referrer");
 		res.setHeader("Content-Type", "application/json");
 		try {
-			const host = hosted ? req.headers.host : "127.0.0.1:" + (port || req.socket.localPort);
-			if (!host || (hosted ? ![process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].includes(host) : req.headers.host !== host)) throw new Fault(403, "Invalid host.");
-			const token = hosted ? new URL(req.url ?? '/', 'https://localhost').searchParams.get('share') : null;
-			if (req.method === 'GET' && token && /^[a-f0-9]{64}$/.test(token)) {
-				const data = await db.transaction(t => shared(t, token));
-				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+			const host = hosted
+				? req.headers.host
+				: "127.0.0.1:" + (port || req.socket.localPort);
+			if (
+				!host ||
+				(hosted
+					? ![
+							process.env.VERCEL_URL,
+							process.env.VERCEL_PROJECT_PRODUCTION_URL,
+						].includes(host)
+					: req.headers.host !== host)
+			)
+				throw new Fault(403, "Invalid host.");
+			const throttle = async (key: string, limit: number) => {
+				if (Math.random() < 0.01) {
+					await db.transaction(async (t) => {
+						await t.query(
+							"delete from rate_limits where bucket < now() - interval '1 day'",
+						);
+					});
+				}
+				const n = await db.transaction(
+					async (t) =>
+						(
+							await t.query<{ n: number }>(
+								"insert into rate_limits (key,bucket,n) values ($1,date_trunc('minute',now()),1) on conflict (key,bucket) do update set n=rate_limits.n+1 returning n",
+								[hash(key)],
+							)
+						).rows[0].n,
+				);
+				if (n > limit) throw new Fault(429, "Try again in a minute.");
+			};
+			if (hosted)
+				await throttle(
+					"ip:" +
+						String(
+							req.headers["x-vercel-forwarded-for"] ||
+								req.socket.remoteAddress ||
+								"",
+						).split(",")[0],
+					60,
+				);
+			const token = hosted
+				? new URL(req.url ?? "/", "https://localhost").searchParams.get("share")
+				: null;
+			if (req.method === "GET" && token && /^[a-f0-9]{64}$/.test(token)) {
+				const data = await db.transaction((t) => shared(t, token));
+				res.setHeader("Content-Type", "text/plain; charset=utf-8");
 				res.end(data);
 				return;
 			}
@@ -384,11 +433,8 @@ export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 43
 				reset = Date.now() + 60000;
 				total = auths = 0;
 			}
-			if (hosted) {
-				const ip = String(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0];
-				const limited = await db.transaction(async t => (await t.query<{n:number}>("insert into rate_limits (key,bucket,n) values ($1,date_trunc('minute',now()),1) on conflict (key,bucket) do update set n=rate_limits.n+1 returning n", [hash(ip)])).rows[0].n);
-				if (limited > 30) throw new Fault(429, "Try again in a minute.");
-			} else if (++total > 180) throw new Fault(429, "Try again in a minute.");
+			if (!hosted && ++total > 180)
+				throw new Fault(429, "Try again in a minute.");
 			const parts: Buffer[] = [];
 			let size = 0;
 			for await (const part of req) {
@@ -401,6 +447,8 @@ export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 43
 			);
 			ensure(parsed.success, "Check input lengths and format.");
 			const p = parsed.data;
+			if (hosted && (p.action === "login" || p.action === "signup"))
+				await throttle("account:" + p.email, 8);
 			if (["login", "signup"].includes(p.action) && ++auths > 12)
 				throw new Fault(429, "Try again in a minute.");
 			const key =
@@ -439,7 +487,9 @@ export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 43
 						cookie =
 							"recall=" +
 							k +
-							"; HttpOnly; SameSite=Strict; Path=/; " + (hosted ? "Secure; " : "") + "Max-Age=" +
+							"; HttpOnly; SameSite=Strict; Path=/; " +
+							(hosted ? "Secure; " : "") +
+							"Max-Age=" +
 							(k ? 28800 : 0);
 					},
 					chunks,
@@ -483,4 +533,3 @@ export async function serve(port = 4317, path = "./data") {
 	};
 }
 if (import.meta.main) console.log((await serve()).url);
-

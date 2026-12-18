@@ -1,0 +1,70 @@
+Command npm.cmd run check on Windows, Node v26.13.1, npm 11.20.0
+
+> recallos@1.0.0 check
+> tsc && biome lint --diagnostic-level=error . && npm test
+
+npm.cmd : Checked 17 files in 26ms. No fixes applied.
+At line:1 char:1
++ npm.cmd run check 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Checked 17 file... fixes applied.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3290.7431ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (443.7885ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (254.6156ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (334.3427ms)
+✔ AUT expired session and RATE authentication cap (757.5226ms)
+Signup []
+Navigation ms 286.6000000005588
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (3.5189ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (887.3537ms)
+  ✔ E2E-04 task confirmation and completion (146.8088ms)
+  ✔ E2E-06 collection private window and revocation (784.7854ms)
+  ✔ Export and import documents (378.3336ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (9531.6459ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (841.8287ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (3.6433ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (38.5522ms)
+✔ Word heading and inline formatting (4.5037ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (2.3783ms)
+✔ CHK-3 CSV headers repeat (5.1613ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.6591ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (16.0766ms)
+✔ INJ literal source data across 56 document and HTML pairs (10.1496ms)
+✔ Conflicting sources remain visible with separate citations (0.4864ms)
+✔ AI-3 absent topic has no evidence (0.2237ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (40.2193ms)
+after purge items 0
+after purge users 0
+after purge sessions 0
+after purge spaces 0
+✔ Local disk archive survives server restart and purge removes every row (5206.0306ms)
+✔ TSK-1 Friday relative to dated note (2.6909ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2681.4756ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27893.7876
+Exit 0. NOT RUN suites listed in docs/TESTING.md

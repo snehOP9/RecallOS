@@ -214,7 +214,7 @@ function view() {
 			return (
 				heading() +
 				empty(
-					"Local extractive answers use passages from your library. No external model is connected.",
+					"Answers quote passages from your library. No external AI model is connected.",
 				) +
 				form("ask", area("query", "Question", 1000), "Ask archive") +
 				`<div aria-live="polite">${current ? response(current) : ""}</div><h2>History</h2>` +
@@ -680,4 +680,3 @@ document.documentElement.classList.toggle(
 		(!localStorage.theme && matchMedia("(prefers-color-scheme:dark)").matches),
 );
 run("state");
-
