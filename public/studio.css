@@ -317,3 +317,26 @@
 .pace + .flex {
 	margin-bottom: 1rem;
 }
+.activity {
+	grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+.activity span {
+	min-width: 0;
+	font-size: 10px;
+	overflow: hidden;
+}
+.labCopy,
+.roundLine,
+.roundLine .grow,
+.columns > div,
+.lab,
+.box {
+	min-width: 0;
+}
+.roundLine progress {
+	max-width: 100%;
+}
+.box select {
+	width: 100%;
+	min-width: 0;
+}

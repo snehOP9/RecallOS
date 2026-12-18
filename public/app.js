@@ -41,6 +41,16 @@ let taskFilter = "all";
 const glacier = () => document.documentElement.classList.contains("glacier");
 const setTheme = () => {
 	document.documentElement.classList.toggle(
+		"light",
+		localStorage.theme === "light" ||
+			(localStorage.theme === "system" &&
+				matchMedia("(prefers-color-scheme:light)").matches),
+	);
+	document.documentElement.classList.toggle(
+		"narrow",
+		localStorage.width === "Narrow",
+	);
+	document.documentElement.classList.toggle(
 		"glacier",
 		localStorage.theme === "glacier",
 	);
@@ -61,7 +71,7 @@ const e = (x) =>
 		.replaceAll(">", "&gt;")
 		.replaceAll('"', "&quot;");
 const button = (action, label, cls = "", id = "", title = "") =>
-	`<button type="button" class="${cls}" data-do="${action}" data-id="${e(id)}" ${title ? `title="${title}" aria-label="${title}"` : ""}>${label}</button>`;
+	`<button type="button" class="${cls}" data-do="${action}" data-id="${e(id)}" ${title ? `title="${e(title)}" aria-label="${e(title)}"` : ""}>${label}</button>`;
 const theme = button(
 	"theme",
 	icon("theme") + '<span class="themeName"></span>',
@@ -71,7 +81,7 @@ const theme = button(
 );
 let state = {},
 	page = "Today",
-	signup = true,
+	signup = location.hash !== "#login",
 	current,
 	busy = false,
 	prefix = 0;
@@ -93,7 +103,7 @@ const menu = [
 	"Settings",
 ];
 const go = (k) =>
-	`<button type="button" title="${k}" aria-label="${k}" data-go="${k}" ${page === k ? 'aria-current="page"' : ""}>${icon(k)}<span>${k}</span></button>`;
+	`<button type="button" title="${k}" aria-label="${k === "Studio" ? "Study Studio" : k}" data-go="${k}" ${page === k || (k === "More" && !["Today", "Ask", "Library", "Studio"].includes(page)) ? 'aria-current="page"' : ""}>${icon(k)}<span>${k === "Studio" ? "Study" : k}</span></button>`;
 const field = (name, label, type = "text", limit = 250) =>
 	`<label>${label}<input required name="${name}" type="${type}" maxlength="${limit}"></label>`;
 const area = (name, label, max = 5000) =>
@@ -121,8 +131,8 @@ function auth() {
 	const action = signup ? "Create account" : "Sign in";
 	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br><em>Connected.</em></h2><div class="signature"><span>01</span> &nbsp; / &nbsp; Alpine dusk</div></aside>
  <div class="corner">${theme}</div><div class="auth"><div class="eyebrow">Personal archive</div><h1>${signup ? "Start your archive" : "Welcome back"}</h1><p class="muted">${signup ? "Keep your notes and documents together. Ask questions and follow answers back to the page." : "Sign in to open your workspace."}</p>
- ${form(signup ? "signup" : "login", field("email", "Email", "email", 254) + `<label>Password${signup ? " · 12+ characters" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" name="password" required minlength="12" maxlength="128"></label>`, action)}
- <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}</div><div class="alert" role="alert"></div></div></main>`;
+ ${form(signup ? "signup" : "login", field("email", "Email", "email", 254).replace("required", "required autocomplete=username") + `<label>Password${signup ? " · 12+ characters" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" name="password" required minlength="12" maxlength="128"></label><small class="requirements" role="status">12–128 characters</small>${signup ? "" : `<label>Authenticator or recovery code if enabled<input name="code" autocomplete="one-time-code"></label>`}<label class="check"><input type="checkbox" name="remember"> Remember me for 30 days</label>`, action)}${button("passwordEye", "Show password", "flat")}
+ <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}${button("forgot", "Forgot password?", "flat")}${button("offlineOpen", "Offline copies", "flat")}</div><div class="alert" role="alert"></div></div></main>`;
 }
 function row(x) {
 	const { id, title, status, kind, body } = x;
@@ -150,15 +160,20 @@ function row(x) {
 		card: "Flashcards",
 		memory: "Memory",
 	}[kind];
-	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title), "link", id) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) + (body.ocr ? " · OCR" : "") : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
- ${kind === "doc" ? button("pin", icon("pin"), "flat " + (body.pinned ? "pinned" : ""), id, body.pinned ? "Unpin" : "Pin") : ""}
-${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task") : ""}
-${kind === "card" ? `<details><summary>Reveal</summary><p>${e(body)}</p><div class="flex">${update("again", "Again")}${update("easy", "Easy")}</div></details>` : ""}
+	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title.length > 75 ? title.slice(0, 45) + "…" + title.slice(-18) : title), "link", id, title) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) + (body.ocr ? " · OCR" : "") : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
+ ${kind === "doc" ? button("pin", icon("pin"), "flat " + (body.pinned ? "pinned" : ""), id, (body.pinned ? "Unpin " : "Pin ") + title) : ""}
+${kind === "doc" ? button("organize", icon("edit"), "flat", id, "Edit source " + title) : kind === "collection" ? button("members", "Edit members", "", id) : kind === "task" && status === "pending" ? `<label><input type="checkbox" name="review" value="${id}"> Select</label>${x.origin && find(x.origin) ? button("open", "Source", "", x.origin) : ""}` : ""}${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task") : ""}
+${kind === "card" ? `<details><summary>Preview</summary><p>${e(body)}</p></details>` : ""}
  ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : "Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "task" ? update("open", "Reopen") : kind === "memory" ? update("pending", "Pause") : ""}
  ${kind === "collection" ? (x.shared ? button("revoke", "Revoke link", "", id) : button("share", "Share", "", id)) : ""}
- ${button("remove", icon("bin"), "flat danger", id, "Delete")}</div>`;
+ ${button("remove", icon("bin"), "flat danger", id, (kind === "task" && status === "pending" ? "Dismiss " : "Delete ") + title)}</div>`;
 }
-const rows = (xs, t) => (xs.length ? xs.map(row).join("") : empty(t));
+const rows = (xs, t) =>
+	xs.length
+		? `<small role="status">${xs.length} ${xs.length === 1 ? "item" : "items"}</small>` +
+			xs.slice(0, limit).map(row).join("") +
+			moreRows(xs.length)
+		: empty(t);
 function response(result) {
 	const citation = (h, i) =>
 		button("hit", `[c${i + 1}] ${e(h.title)} · Page ${e(h.page)}`, "chip", i);
@@ -249,12 +264,20 @@ function sources() {
 	const type = $("#format")?.value;
 	const since = $("#since")?.valueAsNumber;
 	const matches = list("doc")
+		.filter(
+			(x) =>
+				!$("#tagFilter")?.value || x.body.tags?.includes($("#tagFilter").value),
+		)
 		.filter((x) => !$("#pinned")?.checked || x.body.pinned)
 		.filter(
 			(x) =>
 				(!type || x.title.toLowerCase().endsWith("." + type)) &&
 				(!since || new Date(x.created).getTime() >= since) &&
-				(x.title.toLowerCase().includes(query) ||
+				([
+					x.title,
+					...(x.body.tags || []),
+					...(x.body.notes || []).flatMap((n) => [n.tag, n.quote, n.comment]),
+				].some((v) => v.toLowerCase().includes(query)) ||
 					x.body.chunks.some((h) => h.text.toLowerCase().includes(query))),
 		);
 	if (!matches.length)
@@ -276,20 +299,29 @@ function sources() {
 				`<section><h2>${key}</h2>${items.map(row).join("")}</section>`,
 		).join("");
 	}
-	return matches
-		.sort(pinsFirst)
-		.map((x) => {
-			const match =
-				query &&
-				x.body.chunks.find((h) => h.text.toLowerCase().includes(query));
-			if (!match) return row(x);
-			const start = Math.max(0, match.text.toLowerCase().indexOf(query) - 50);
-			return (
-				row(x) +
-				`<p class="muted">Page ${e(match.page)} · ${highlight(match.text.slice(start, start + 200), query)}</p>`
-			);
-		})
-		.join("");
+	return (
+		matches
+			.sort(
+				$("#sort")?.value === "Title"
+					? (a, b) => a.title.localeCompare(b.title)
+					: $("#sort")?.value === "Oldest"
+						? (a, b) => a.created.localeCompare(b.created)
+						: pinsFirst,
+			)
+			.slice(0, limit)
+			.map((x) => {
+				const match =
+					query &&
+					x.body.chunks.find((h) => h.text.toLowerCase().includes(query));
+				if (!match) return row(x);
+				const start = Math.max(0, match.text.toLowerCase().indexOf(query) - 50);
+				return (
+					row(x) +
+					`<p class="muted">Page ${e(match.page)} · ${highlight(match.text.slice(start, start + 200), query)}</p>`
+				);
+			})
+			.join("") + moreRows(matches.length)
+	);
 }
 function highlight(text, query) {
 	const i = text.toLowerCase().indexOf(query);
@@ -302,8 +334,7 @@ function highlight(text, query) {
 				e(text.slice(i + query.length));
 }
 const pinsFirst = (a, b) => Number(!!b.body.pinned) - Number(!!a.body.pinned);
-const dueCard = (x) =>
-	x.status === "active" || x.status <= new Date().toISOString().slice(0, 10);
+const dueCard = (x) => x.status === "active" || x.status <= day();
 const byDate = (a, b) => (a.body || "9999").localeCompare(b.body || "9999");
 const jump = (k, label, cls = "flat") =>
 	`<button class="${cls}" data-go="${k}">${label}${icon("arrow")}</button>`;
@@ -318,12 +349,9 @@ function today(docs) {
 			.sort(byDate),
 		pending = state.items.filter((x) => x.status === "pending"),
 		cards = list("card").filter(dueCard);
-	const now = new Date();
-	const day = [
-		now.getFullYear(),
-		String(now.getMonth() + 1).padStart(2, "0"),
-		String(now.getDate()).padStart(2, "0"),
-	].join("-");
+	const day = new Intl.DateTimeFormat("sv-SE", { timeZone: state.zone }).format(
+		new Date(),
+	);
 	const overdue = tasks.filter((t) => t.body && t.body < day).length,
 		due = tasks.filter((t) => t.body === day).length;
 	const stats = [
@@ -334,9 +362,9 @@ function today(docs) {
 	];
 	const section = (k, title, html) =>
 		`<section class="box"><div class="flex spread"><h2>${title}</h2>${jump(k, "View all")}</div>${html}</section>`;
-	return `<section class="banner">${art}<div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${e(who.charAt(0).toUpperCase() + who.slice(1))}<em>.</em></h1><div class="flex">${add}${jump("Ask", icon("spark") + "Ask archive", "glass")}</div></section>
- <div class="stats">${stats.map(([k, v, t]) => `<button data-go="${k}"><span class="glyph">${icon(k)}</span><span><b>${v}</b>${t}</span>${icon("arrow")}</button>`).join("")}</div>
- <section class="brief flex spread"><div><div class="eyebrow">${icon("Today")} Daily briefing</div><div class="flex">${jump("Tasks", overdue + " overdue · " + due + " due today")}${jump("Flashcards", cards.length + (cards.length === 1 ? " card due" : " cards due"))}${pending.length ? button("inbox", pending.length + " to review", "flat") : ""}</div></div>${jump("Studio", icon("Studio") + "Study Studio", "primary")}</section>
+	return `<section class="banner">${art}<div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${e(who.charAt(0).toUpperCase() + who.slice(1))}<em>.</em></h1><div class="flex">${add}${docs.length ? jump("Ask", icon("spark") + "Ask archive", "glass") : button("sample", "Try a sample", "glass")}</div></section>
+ <div class="stats">${stats.map(([k, v, t]) => `<button data-go="${k}" data-stat="yes"><span class="glyph">${icon(k)}</span><span><b>${v}</b>${t}</span>${icon("arrow")}</button>`).join("")}</div>
+ <section class="brief flex spread"><div><div class="eyebrow">${icon("Today")} Daily briefing</div><div class="flex">${button("dueTasks", overdue + " overdue", "flat", "overdue") + button("dueTasks", due + " due today", "flat", "today")}${jump("Flashcards", cards.length + (cards.length === 1 ? " card due" : " cards due"))}${pending.length ? button("inbox", pending.length + " to review", "flat") : ""}</div></div>${jump("Studio", icon("Studio") + "Study Studio", "primary")}</section>
  <div class="columns"><div>${section("Library", docs.some((d) => d.body.pinned) ? "Pinned & recent" : "Latest sources", docs.length ? rows(docs.sort(pinsFirst).slice(0, 5)) : empty("Add your first document, link or note to start your library.") + button("ingest", "Choose a source"))}
  ${pending.length ? `<section class="box" id="inbox"><h2>For review</h2>${rows(pending)}</section>` : ""}</div>
  <div>${section("Tasks", "Open tasks", rows(tasks.slice(0, 4), "No open tasks.") + create("task", "New task"))}
@@ -361,9 +389,25 @@ function view() {
 			return (
 				heading(add) +
 				(page === "Timeline" ? studio.timelineTabs() : "") +
-				`<section class="flex filters"><label class="grow">Filter by title or text<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option><option>png</option><option>jpg</option><option>jpeg</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label></section><div id="results"></div>`
+				`<p>${docs.length} of 100 sources · ${docs.length === 100 ? "Switch workspace to add more." : "Search titles, passages, labels and tags."}</p>${page === "Library" && docs.length && !localStorage.hideGuide ? `<div class="flex guide"><strong>Latest · ${e(docs[0].title.slice(0, 38))}</strong>${button("quickAsk", "Ask this source", "", docs[0].id)}${button("quickQuiz", "Start quiz", "", docs[0].id)}${button("guideRead", "Read", "", docs[0].id)}${create("card", "New card")}${button("hideGuide", "Dismiss", "flat")}</div>` : ""}<section class="flex filters"><label class="grow">Search library<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option><option>png</option><option>jpg</option><option>jpeg</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label><label>Tag<select id="tagFilter"><option value="">Any tag</option>${Array.from(
+					new Set(docs.flatMap((x) => x.body.tags || [])),
+				)
+					.map((t) => `<option>${e(t)}</option>`)
+					.join(
+						"",
+					)}</select></label><label>Sort<select id="sort"><option>Pinned first</option><option>Title</option><option>Oldest</option></select></label>${button("clearFilters", "Clear filters")}</section><div id="results" aria-live="polite"></div>`
 			);
 		case "Ask":
+			if (!docs.length)
+				return (
+					heading() +
+					empty(
+						"Add a source to get a cited answer. You can draft a question now.",
+					) +
+					add +
+					button("sample", "Try a sample") +
+					askView([])
+				);
 			return (
 				heading() +
 				empty(
@@ -384,18 +428,17 @@ function view() {
 			return (
 				heading(create("task", "New task")) +
 				'<div class="flex tabs">' +
-				["all", "open", "pending", "done"]
+				["all", "open", "pending", "done", "overdue", "today"]
 					.map((t) =>
 						button("filterTasks", t, taskFilter === t ? "selected" : "", t),
 					)
 					.join("") +
 				"</div>" +
-				rows(
-					list("task")
-						.filter((t) => taskFilter === "all" || taskFilter === t.status)
-						.sort(byDate),
-					"No tasks here.",
-				)
+				(list("task").some((x) => x.status === "pending")
+					? button("bulk", "Confirm selected", "", "yes") +
+						button("bulk", "Dismiss selected", "", "no")
+					: "") +
+				rows(list("task").filter(taskMatches).sort(byDate), "No tasks here.")
 			);
 		case "Collections":
 			return (
@@ -416,7 +459,7 @@ function view() {
 			return (
 				heading(create("card", "New card")) +
 				(card
-					? `<section class="box study deck"><div class="eyebrow">Review queue · ${due.length} left</div><h2>${e(card.title)}</h2><details><summary>Show answer</summary><p>${e(card.body)}</p><div class="flex">${button("update", "Again · 1 day", "", card.id + "|again")}${button("update", "Easy · 4 days", "primary", card.id + "|easy")}</div></details></section>`
+					? `<section class="box study deck"><div class="eyebrow">Review queue · ${due.length} left</div><h2>${e(card.title)}</h2><details><summary>Reveal answer</summary><p>${e(card.body)}</p><div class="flex">${button("update", "Again · " + day(1), "", card.id + "|again")}${button("update", "Easy · " + day(Math.min(180, (card.interval || 2) * 2)), "primary", card.id + "|easy")}</div></details></section>`
 					: empty("No cards due for review.")) +
 				"<h2>All cards</h2>" +
 				rows(list("card"), "Create a card to begin reviewing.")
@@ -435,8 +478,8 @@ function view() {
 						return `<div class="service flex spread ${connected ? "connected" : ""}"><p><strong>Google ${name}</strong> · ${connected ? "Connected" : "Not connected"}</p><div class="flex">${connected ? button("google-list", service === "drive" ? "Browse Drive" : "View Calendar", "", service) + button("google-disconnect", "Disconnect", "", service) : button("google-connect", "Connect " + name, "", service)}</div></div>`;
 					})
 					.join("")}</section>` +
-				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}${button("motion", localStorage.motion === "off" ? "Enable motion" : "Reduce motion")}${button("help", "Keyboard shortcuts")}</div></section><section><h2>Workspace</h2>${form("switch", field("workspace", "Open or create by name", "text", 60), "Switch workspace")}</section><section><h2>Privacy</h2>${empty("Exported JSON includes your current workspace content in plain text. Keep it private.")}${button("export", "Export JSON")}</section>
-				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Restores documents, their private notes and scores, and preferences for approval. Other items are excluded.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
+				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}${button("motion", localStorage.motion === "off" ? "Enable motion" : "Reduce motion")}${button("help", "Keyboard shortcuts")}</div></section><section><h2>Workspace</h2>${spaces()}${form("switch", field("workspace", "New workspace name", "text", 60), "Create workspace")}</section>${settings()}<section><h2>Privacy</h2>${empty("Plain text backup · " + e(summary(state.items)) + ". Excludes originals, Trash, public links and account credentials. Keep private.")}${button("export", "Export JSON")}</section>
+				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Preview a backup before import. Preferences require approval.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
 				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section></div>`
 			);
 	}
@@ -445,20 +488,42 @@ function render() {
 	modal.close();
 	root.innerHTML = !state.email
 		? auth()
-		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${menu.map((k, i) => ([0, 4, 11].includes(i) ? `<div class="navlabel">${i === 0 ? "Workspace" : i === 4 ? "Study & organize" : "Personal"}</div>` : "") + go(k)).join("")}<footer>${button("help", icon("More") + "Shortcuts", "flat")}</footer></nav><div><header><div class="grow">${button("settings", icon("Collections") + e(state.workspace), "flat workspace")}</div><div class="flex">${button("palette", icon("Search") + '<span class="desktop">Quick find</span><kbd>Ctrl K</kbd>', "quick", "", "Commands")}${button("focus", icon("focus"), "flat desktop", "", "Toggle focus mode")}${theme}${button("settings", e(state.email.charAt(0).toUpperCase()), "avatar", "", "Account settings")}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Ask", "Library", "More"].map(go).join("")}</nav></div>`;
+		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${navRail()}<footer>${button("help", icon("More") + "Shortcuts", "flat")}</footer></nav><div><header><div class="grow">${button("settings", icon("Collections") + e(state.workspace), "flat workspace")}</div>${headerTools()}<div class="flex">${button("palette", icon("Search") + '<span class="desktop">Quick find</span><kbd>Ctrl K</kbd>', "quick", "", "Quick find Ctrl K")}${button("focus", icon("focus"), "flat desktop", "", "Toggle focus mode")}${theme}${button("profile", e(state.email.charAt(0).toUpperCase()), "avatar", "", "Account settings")}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Library", "Ask", "Studio", "More"].map(go).join("")}</nav></div>`;
 	document.title = (state.email ? page : "Personal archive") + " · RecallOS";
 	if ($("#results")) $("#results").innerHTML = sources();
 	setTheme();
 	studio.setup();
+	setupWork();
 	window.scrollTo(0, 0);
 }
 modal.addEventListener("close", () => {
-	if (!modal.open) modal.replaceChildren();
+	if (!modal.open) {
+		modal.replaceChildren();
+		if (history.state?.doc && !popping)
+			history.replaceState({ ...history.state, doc: null }, "");
+		if (pendingSync && !busy) {
+			pendingSync = false;
+			syncTab();
+		}
+	}
 });
 function show(title, html) {
 	modal.innerHTML = `<div class="flex spread heading"><h2 id="modalTitle" class="grow">${e(title)}</h2>${button("close", icon("close"), "flat", "", "Close")}</div><div role="alert" class="alert"></div>${html}<div role="status"></div>`;
 	modal.showModal();
 	modal.scrollTop = 0;
+	recoverDraft();
+	const group = modal.querySelector("[name=ids]")?.form;
+	if (group) {
+		group
+			.querySelector("[name=ids]")
+			.closest("label")
+			.insertAdjacentHTML(
+				"beforebegin",
+				'<label>Filter sources<input id="optionsFilter" type="search"></label><p class="count" role="status"></p>',
+			);
+		selection(group);
+	}
+
 	modal.querySelector("input:not([type=hidden]),textarea")?.focus();
 }
 function problem(msg) {
@@ -585,6 +650,8 @@ async function indexFiles(files, force) {
 		if (state.email) {
 			if (saved) {
 				page = "Library";
+				send("change");
+				route();
 				render();
 			} else if (signal.aborted && !timedOut) modal.close();
 			else source();
@@ -607,6 +674,12 @@ async function indexFiles(files, force) {
 	}
 }
 function source(tab = "file") {
+	if (list("doc").length >= 100)
+		return show(
+			"100 of 100 sources",
+			empty("Choose another workspace or create one in Settings.") +
+				go("Settings"),
+		);
 	const tabs = { file: "File", note: "Note", url: "Web page" };
 	const forms = {
 		file: form(
@@ -680,8 +753,16 @@ function createDialog(kind) {
 	);
 }
 function navigate(k) {
-	if (k === "More") return palette();
+	if (k === "More")
+		return show(
+			"More",
+			`<div class="palette">${["Tasks", "Settings", "Notebook", "Collections", "Timeline", "Constellation", "Flashcards", "Memory"].map(go).join("")}</div>`,
+		);
+	snapshot();
+	limit = 35;
+	if (k === "Search") k = "Library";
 	page = k;
+	route();
 	taskFilter = "all";
 	render();
 	$("#main").focus({ preventScroll: true });
@@ -689,8 +770,11 @@ function navigate(k) {
 function palette() {
 	show(
 		"Commands",
-		'<label>Find a command or document<input id="commands" type="search"></label><div class="palette">' +
-			menu.map(go).join("") +
+		'<button data-do="fullSearch" type="button">Search all text</button><small id="noTitles" role="status"></small><label>Find a command or document<input id="commands" type="search"></label><div class="palette">' +
+			menu
+				.filter((x) => x !== "Search")
+				.map(go)
+				.join("") +
 			button("ingest", "Add source") +
 			button("theme", "Toggle theme") +
 			button("focus", "Toggle focus mode") +
@@ -703,20 +787,35 @@ function palette() {
 	);
 }
 async function api(action, data = {}) {
+	const generation = epoch;
 	const res = await fetch("/api", {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
-			...(state.spaceId ? { "X-Recall-Space": state.spaceId } : {}),
+			...(state.spaceId
+				? {
+						"X-Recall-Space": state.spaceId,
+						...(action !== "state" && state.revision
+							? { "X-Recall-Revision": state.revision }
+							: {}),
+					}
+				: {}),
 		},
 		body: JSON.stringify({ ...data, action }),
+		signal: AbortSignal.timeout(60000),
+	}).catch(() => {
+		throw Error(
+			"Not saved. Reconnect and retry. Check your archive before resubmitting.",
+		);
 	});
-	if (res.status === 401 && state.email) {
-		state = {};
-		studio.reset();
-		current = null;
-		signup = false;
-		render();
+	if (epoch !== generation) throw Error("Session changed.");
+	if (
+		res.status === 401 &&
+		state.email &&
+		!["factor", "password", "reset"].includes(action)
+	) {
+		clearViews();
+		send("lock");
 		throw Error("Please sign in again.");
 	}
 	const result = await res.json().catch(() => {
@@ -726,6 +825,7 @@ async function api(action, data = {}) {
 				: "The server did not respond correctly. Reload before trying again.",
 		);
 	});
+	if (generation !== epoch) throw Error("Session changed.");
 	if (!res.ok || result.error)
 		throw Error(result.error || "Request failed. Try again.");
 	return result;
@@ -791,9 +891,16 @@ async function run(action, data = {}) {
 	const notice = $(modal.open ? "dialog [role=status]" : ".notice");
 	notice.textContent =
 		action === "ingest" ? "Reading and indexing source…" : "Working…";
-	document.querySelectorAll("button").forEach((b) => {
-		b.disabled = true;
-	});
+	const active = modal.open
+		? modal
+		: document.querySelector("form[data-action='" + action + "']");
+	const locked = Array.from(
+		active?.querySelectorAll(
+			"input:enabled,textarea:enabled,select:enabled,button:enabled",
+		) || [],
+	);
+	for (const n of locked) n.disabled = true;
+	active?.setAttribute("aria-busy", "true");
 	try {
 		const filters = Array.from(
 			document.querySelectorAll(".filters input,.filters select"),
@@ -802,8 +909,19 @@ async function run(action, data = {}) {
 		const previous = current;
 		const scroll = scrollY;
 		const result = await api(action, data);
+		if (action === "logout" || action === "purge") {
+			send("logout");
+			clearViews(true);
+			return;
+		}
+		if (action === "ask" || (action === "ingest" && data.text)) {
+			saveSerial++;
+			sessionStorage.removeItem(draftID(action === "ask" ? "ask" : "note"));
+		}
+		if (action !== "state") send("change");
 		if (action === "share") {
 			find(data.id).shared = true;
+			state.revision = result.revision;
 			render();
 			show(
 				"Read-only link",
@@ -837,12 +955,43 @@ async function run(action, data = {}) {
 					$(".notice").textContent = "";
 			}, 2500);
 		}
-		if (action === "annotate") {
+		if (action === "annotate" && page !== "Timeline") {
 			page = "Notebook";
 			studio.resetNotes();
 		}
 		if (action === "add") taskFilter = "all";
+		if (
+			action === "state" &&
+			state.email &&
+			menu.includes(location.hash.slice(1))
+		)
+			page = location.hash.slice(1);
+		if (
+			state.email &&
+			location.hash !== "#" + page &&
+			!location.hash.includes("=")
+		)
+			route(
+				action === "state" || ["signup", "login", "switch"].includes(action),
+			);
 		render();
+		if (action === "state") {
+			tokenFlow();
+			if (
+				!state.email &&
+				localStorage.length &&
+				Object.keys(localStorage).some((k) => k.startsWith("snapshot:"))
+			)
+				$(".auth")?.insertAdjacentHTML(
+					"beforeend",
+					button("offlineClear", "Clear offline copies"),
+				);
+		}
+		if (action === "remove" && state.trash.length)
+			$(".notice").innerHTML =
+				"Moved to Trash " + button("recover", "Undo", "", state.trash[0].id);
+		else if (state.email) $(".notice").textContent = "";
+
 		if (["remove", "pin", "update", "edit_task"].includes(action)) {
 			for (const [key, value, checked] of filters) {
 				const el = $("#" + key);
@@ -858,6 +1007,11 @@ async function run(action, data = {}) {
 			$(".content [aria-live]").scrollIntoView({ block: "start" });
 	} catch (err) {
 		notice.textContent = "";
+		if (action === "state" && !state.email && !navigator.onLine) {
+			root.innerHTML = auth();
+			problem("Offline. Open a saved copy or reconnect and reload.");
+			return;
+		}
 		if (action === "state" && !state.email) {
 			root.innerHTML =
 				'<main id="main" class="content"><div class="box"><h1>Couldn’t load RecallOS</h1><p class="alert" role="alert"></p>' +
@@ -868,9 +1022,12 @@ async function run(action, data = {}) {
 	} finally {
 		busy = false;
 		if (notice.textContent.endsWith("…")) notice.textContent = "";
-		document.querySelectorAll("button").forEach((b) => {
-			b.disabled = false;
-		});
+		for (const n of locked) n.disabled = false;
+		active?.removeAttribute("aria-busy");
+		if (pendingSync) {
+			pendingSync = false;
+			syncTab();
+		}
 	}
 }
 document.addEventListener("submit", async (ev) => {
@@ -880,15 +1037,57 @@ document.addEventListener("submit", async (ev) => {
 	const data = Object.fromEntries(values);
 	const action = form.dataset.action;
 	if (busy) return;
+	if (["lockCopy", "unlock"].includes(action)) return offlineForm(action, data);
+	if (["password", "factor", "reset", "forgot"].includes(action)) {
+		const btn = form.querySelector(".primary");
+		btn.disabled = true;
+		try {
+			return await secure(action, data);
+		} finally {
+			btn.disabled = false;
+		}
+	}
+	if (["signup", "login"].includes(action)) data.remember = !!data.remember;
+	if (action === "switch" && state.spaces.includes(data.workspace.trim()))
+		return problem("Workspace already exists. Choose it from the list.");
+	if (action === "organize")
+		data.tags = data.tags
+			.split(",")
+			.map((v) => v.trim())
+			.filter(Boolean);
+	if (action === "members")
+		return run(action, { id: form.dataset.id, ids: values.getAll("ids") });
+	if (action === "ask" && !list("doc").length)
+		return problem(
+			"We could not find enough evidence. Add a source to answer this draft.",
+		);
 	if (studio.submit(action, data)) return;
 	if (action === "restore") {
-		if (data.file.size > 4200000)
+		if (data.file.size > 4299000)
 			return problem("Choose a smaller export, up to 4.2 MB.");
 		try {
 			const parsed = JSON.parse(await data.file.text());
 			if (!Array.isArray(parsed.items))
 				return problem("Choose an export with workspace items.");
-			return run("restore", { items: parsed.items });
+			if (parsed.version !== undefined && parsed.version !== 2)
+				return problem("Unsupported backup version.");
+			if (
+				!confirm(
+					"Restore " +
+						parsed.items.length +
+						" entries? " +
+						summary(parsed.items) +
+						(parsed.version === 2
+							? ". Links remain private."
+							: ". Legacy format only restores documents and preferences."),
+				)
+			)
+				return;
+			return run("restore", {
+				items: parsed.items,
+				version: parsed.version,
+				zone: parsed.zone,
+			});
 		} catch {
 			return problem(
 				"Unable to read this export. Choose a RecallOS JSON file.",
@@ -905,7 +1104,13 @@ document.addEventListener("submit", async (ev) => {
 		if (["edge", "collection"].includes(data.kind)) {
 			const chosen = values.getAll("ids");
 			if (!chosen.length || (data.kind === "edge" && chosen.length !== 2))
-				return problem("Check the number of selected sources.");
+				return problem(
+					(data.kind === "edge"
+						? "Choose exactly two sources."
+						: "Choose at least one source.") +
+						" Selected " +
+						chosen.length,
+				);
 			data.body = JSON.stringify(chosen);
 			delete data.ids;
 		}
@@ -928,9 +1133,27 @@ document.addEventListener("click", (ev) => {
 		return;
 	}
 	const target = ev.target.closest("button");
-	if (!target || busy) return;
+	if (!target) return;
+	if (busy && !["theme", "focus", "passwordEye"].includes(target.dataset.do)) {
+		problem("Saving… Wait for this change to finish.");
+		return;
+	}
 	const { do: action, id, go } = target.dataset;
-	if (go) return navigate(go);
+	if (go) {
+		navigate(go);
+		if (target.dataset.stat && go === "Tasks") {
+			taskFilter = "open";
+			render();
+		}
+		return;
+	}
+	if (action === "dueTasks") {
+		navigate("Tasks");
+		taskFilter = id;
+		render();
+		return;
+	}
+	if (workAction(action, id, target)) return;
 	if (state.email && studio.click(action, id || "")) return;
 	switch (action) {
 		case "retryState":
@@ -968,6 +1191,7 @@ document.addEventListener("click", (ev) => {
 		case "filterTasks":
 			taskFilter = id;
 			render();
+			document.querySelector(".tabs .selected")?.focus();
 			break;
 		case "edit": {
 			const task = find(id);
@@ -982,8 +1206,12 @@ document.addEventListener("click", (ev) => {
 			break;
 		}
 		case "auth":
-			signup = !signup;
-			render();
+			{
+				const address = $("[name=email]").value;
+				signup = !signup;
+				render();
+				$("[name=email]").value = address;
+			}
 			break;
 		case "focus":
 			modal.close();
@@ -1032,8 +1260,12 @@ document.addEventListener("click", (ev) => {
 			if (
 				confirm(
 					find(id)?.kind === "doc"
-						? "Delete this document, its notes, scores, related tasks, conversations, connections and collections? Independent flashcards will remain."
-						: "Permanently delete this item?",
+						? "Move " +
+								find(id).title +
+								" with notes, scores, related tasks, conversations and connections to Trash? " +
+								list("collection").filter((c) => ids(c).includes(id)).length +
+								" collections will lose this member and shared links will be revoked."
+						: "Move this item to Trash?",
 				)
 			)
 				run("remove", { id });
@@ -1137,9 +1369,18 @@ document.addEventListener("click", (ev) => {
 		case "export": {
 			const a = document.createElement("a");
 			a.href = URL.createObjectURL(
-				new Blob([JSON.stringify(state, null, 2)], {
-					type: "application/json",
-				}),
+				new Blob(
+					[
+						JSON.stringify({
+							version: 2,
+							zone: state.zone,
+							items: state.items.map(({ shared, ...item }) => item),
+						}),
+					],
+					{
+						type: "application/json",
+					},
+				),
 			);
 			a.download = "RecallOS.json";
 			a.click();
@@ -1158,12 +1399,20 @@ modal.addEventListener("drop", (ev) => {
 document.addEventListener("input", (ev) => {
 	studio.change(ev.target);
 	const q = ev.target.value?.toLowerCase().trim();
-	if (["filter", "format", "since", "pinned"].includes(ev.target.id))
+	if (
+		["filter", "format", "since", "pinned", "sort", "tagFilter"].includes(
+			ev.target.id,
+		)
+	)
 		$("#results").innerHTML = sources();
 	if (ev.target.id === "commands")
 		document.querySelectorAll(".palette button").forEach((b) => {
 			b.hidden = !b.textContent.toLowerCase().includes(q);
 		});
+	if ($("#noTitles"))
+		$("#noTitles").textContent = $(".palette button:not([hidden])")
+			? ""
+			: "No commands or titles match. Search all text.";
 });
 document.addEventListener("keydown", (event) => {
 	const k = event.key.toLowerCase();
@@ -1179,11 +1428,14 @@ document.addEventListener("keydown", (event) => {
 	if (modal.open) {
 		if (k === "escape") {
 			event.preventDefault();
+			if (busy) return;
 			modal.close();
 		}
 		if (k === "enter" && event.target.id === "commands") {
 			event.preventDefault();
-			$(".palette button:not([hidden])")?.click();
+			(
+				$(".palette button:not([hidden])") || $("[data-do=fullSearch]")
+			)?.click();
 		}
 		return;
 	}
@@ -1225,6 +1477,7 @@ document.addEventListener("keydown", (event) => {
 		]?.focus();
 	}
 });
+bootExtras();
 setTheme();
 const googleResult = new URL(location.href).searchParams.get("google");
 if (googleResult) {
