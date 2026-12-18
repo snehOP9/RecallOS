@@ -8,7 +8,8 @@ import {
 } from "./google-store.ts";
 import { randomBytes } from "node:crypto";
 import { piece } from "./core.ts";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { auth, Fault, hash, open, scope, session, workspace } from "./db.ts";
@@ -25,7 +26,40 @@ const field = (max: number) =>
 const email = z.email().max(254).toLowerCase();
 const title = field(250);
 const credentials = { email, password: z.string().min(12).max(128) };
+const noteTag = z.enum(["Insight", "Question", "Decision", "Follow-up"]);
+const passageNote = z.strictObject({
+	id: z.uuid(),
+	ordinal: z.number().int().min(0).max(4999),
+	quote: field(1200),
+	comment: z
+		.string()
+		.max(2000)
+		.refine((x) => !x.includes("\0")),
+	tag: noteTag,
+});
+const savedNote = passageNote.extend({ saved: z.iso.datetime() });
+const roundScore = z.strictObject({
+	id: z.uuid(),
+	total: z.number().int().min(1).max(10),
+	correct: z.number().int().min(0).max(10),
+});
+const savedScore = roundScore.extend({ saved: z.iso.datetime() });
 const request = z.union([
+	z.strictObject({
+		action: z.literal("annotate"),
+		id: z.uuid(),
+		note: passageNote,
+	}),
+	z.strictObject({
+		action: z.literal("unclip"),
+		id: z.uuid(),
+		noteId: z.uuid(),
+	}),
+	z.strictObject({
+		action: z.literal("score"),
+		id: z.uuid(),
+		round: roundScore,
+	}),
 	z.strictObject({
 		action: z.literal("pin"),
 		id: z.uuid(),
@@ -130,6 +164,11 @@ async function run(
 		if (p.action === "state") return { email: "" };
 		throw new Fault(401, "Sign in again.");
 	}
+	if (expected && expected !== s.space)
+		throw new Fault(
+			409,
+			"Workspace changed in another tab. Reload before continuing.",
+		);
 	if (p.action === "logout" || p.action === "purge") {
 		if (p.action === "purge") {
 			ensure(p.email === s.email, "Email did not match.");
@@ -146,7 +185,7 @@ async function run(
 			hash(key),
 		]);
 	}
-	if (expected) ensure(expected === s.space, "Workspace changed. Retry.");
+
 	const connectedGoogle = (
 		await t.query<{ service: string }>(
 			"select service from google_connections where space=$1",
@@ -154,6 +193,50 @@ async function run(
 		)
 	).rows.map((x) => x.service);
 	await scope(t, s.space);
+	if (
+		p.action === "annotate" ||
+		p.action === "unclip" ||
+		p.action === "score"
+	) {
+		const result = await t.query<{
+			body: {
+				chunks: Chunk[];
+				notes?: z.infer<typeof savedNote>[];
+				rounds?: z.infer<typeof savedScore>[];
+			};
+		}>("select body from items where id=$1 and kind='doc' for update", [p.id]);
+		const doc = result.rows[0]?.body;
+		if (!doc) throw new Fault(404, "This source is no longer available.");
+		const saved = new Date().toISOString();
+		if (p.action === "score") {
+			const { round } = p;
+			ensure(round.correct <= round.total, "Invalid score.");
+			const rounds = doc.rounds ?? [];
+			if (!rounds.some((r) => r.id === round.id))
+				doc.rounds = [{ ...round, saved }, ...rounds].slice(0, 50);
+		} else {
+			const notes = doc.notes ?? [];
+			if (p.action === "annotate") {
+				const note = p.note;
+				ensure(
+					doc.chunks[note.ordinal]?.text.includes(note.quote),
+					"Choose an exact passage from this source.",
+				);
+				doc.notes = [
+					{ ...note, saved },
+					...notes.filter((n) => n.id !== note.id),
+				];
+				ensure(
+					doc.notes.length <= 100,
+					"This source has 100 notes. Export or remove a note first.",
+				);
+			} else doc.notes = notes.filter((n) => n.id !== p.noteId);
+		}
+		await t.query("update items set body=$1 where id=$2", [
+			JSON.stringify(doc),
+			p.id,
+		]);
+	}
 	const read = async () =>
 		(await t.query<Item>("select * from items order by created desc")).rows;
 	const rows = await read();
@@ -253,6 +336,8 @@ async function run(
 						version: z.number().int().positive(),
 						pinned: z.boolean().optional(),
 						ocr: z.boolean().optional(),
+						notes: z.array(savedNote).max(100).default([]),
+						rounds: z.array(savedScore).max(50).default([]),
 						chunks: z
 							.array(
 								z.object({
@@ -262,10 +347,20 @@ async function run(
 								}),
 							)
 							.min(1)
-							.max(3000),
+							.max(5000),
 					})
 					.parse(item.body);
 				ensure(++count <= 100);
+				ensure(
+					d.notes.every((n) => d.chunks[n.ordinal]?.text.includes(n.quote)) &&
+						d.rounds.every((r) => r.correct <= r.total),
+					"Invalid notes or quiz scores.",
+				);
+				ensure(
+					new Set(d.notes.map((n) => n.id)).size === d.notes.length &&
+						new Set(d.rounds.map((r) => r.id)).size === d.rounds.length,
+					"Duplicate study entries.",
+				);
 				const rebuilt = d.chunks.map((c) => piece(c.text, c.page, c.section));
 				ensure(JSON.stringify(rebuilt).length < 5000000);
 				await put(
@@ -276,6 +371,8 @@ async function run(
 						version: d.version,
 						pinned: d.pinned === true,
 						ocr: d.ocr === true,
+						notes: d.notes,
+						rounds: d.rounds,
 					},
 					"indexed",
 					hash(JSON.stringify(rebuilt.map((c) => c.text))),
@@ -410,31 +507,55 @@ async function run(
 	return {
 		email: s.email,
 		workspace: s.name,
+		spaceId: s.space,
 		google: connectedGoogle,
-		items: (await read()).map(
-			({ id, kind, title, status, body, created, valid_until }) => ({
-				shared: !!valid_until && +valid_until > Date.now(),
-				id,
-				kind,
-				title,
-				status,
-				created,
-				body:
-					kind === "doc"
-						? {
-								version: body.version,
-								pinned: body.pinned === true,
-								ocr: body.ocr === true,
-								chunks: body.chunks.map(({ text, page, section }: Chunk) => ({
-									text,
-									page,
-									section,
-								})),
-							}
-						: body,
-			}),
-		),
+		items: (p.action === "state" ||
+		p.action === "switch" ||
+		p.action === "login" ||
+		p.action === "signup" ||
+		p.action === "annotate" ||
+		p.action === "unclip" ||
+		p.action === "score"
+			? rows
+			: await read()
+		).map(({ id, kind, title, status, body, created, valid_until }) => ({
+			shared: !!valid_until && +valid_until > Date.now(),
+			id,
+			kind,
+			title,
+			status,
+			created,
+			body:
+				kind === "doc"
+					? {
+							version: body.version,
+							pinned: body.pinned === true,
+							ocr: body.ocr === true,
+							notes: body.notes || [],
+							rounds: body.rounds || [],
+							chunks: body.chunks.map(({ text, page, section }: Chunk) => ({
+								text,
+								page,
+								section,
+							})),
+						}
+					: body,
+		})),
 	};
+}
+// Large workspaces can exceed the host's buffered response limit.
+// Slice bytes rather than UTF-16 code units so chunk boundaries preserve Unicode.
+async function sendText(res: ServerResponse, text: string) {
+	if (Buffer.byteLength(text) < 4000000) {
+		res.end(text);
+		return;
+	}
+	const data = Buffer.from(text);
+	function* parts() {
+		for (let i = 0; i < data.length; i += 65536)
+			yield data.subarray(i, i + 65536);
+	}
+	await pipeline(parts(), res);
 }
 export async function handlerFor(
 	db: Awaited<ReturnType<typeof open>>,
@@ -447,6 +568,8 @@ export async function handlerFor(
 		["/app.js", "app.js"],
 		["/scene.js", "scene.js"],
 		["/import.js", "import.js"],
+		["/studio.js", "studio.js"],
+		["/studio.css", "studio.css"],
 		...[
 			"pdf.mjs",
 			"pdf.worker.mjs",
@@ -558,11 +681,11 @@ export async function handlerFor(
 				res.end();
 				return;
 			}
-			function sendShared(data: string) {
+			async function sendShared(data: string) {
 				res.setHeader("Vary", "Accept");
 				if (!req.headers.accept?.includes("text/html")) {
 					res.setHeader("Content-Type", "text/plain; charset=utf-8");
-					res.end(data);
+					await sendText(res, data);
 					return;
 				}
 				res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -570,7 +693,8 @@ export async function handlerFor(
 					.replaceAll("&", "&amp;")
 					.replaceAll("<", "&lt;")
 					.replaceAll(">", "&gt;");
-				res.end(
+				await sendText(
+					res,
 					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
 				);
 			}
@@ -579,7 +703,7 @@ export async function handlerFor(
 				: null;
 			if (req.method === "GET" && token && /^[a-f0-9]{64}$/.test(token)) {
 				const data = await db.transaction((t) => shared(t, token));
-				sendShared(data);
+				await sendShared(data);
 				return;
 			}
 			if (
@@ -587,7 +711,7 @@ export async function handlerFor(
 				/^\/share\/[a-f0-9]{64}$/.test(req.url ?? "")
 			) {
 				const data = await db.transaction((t) => shared(t, req.url!.slice(7)));
-				sendShared(data);
+				await sendShared(data);
 				return;
 			}
 			const file = files.get(req.url ?? "");
@@ -642,6 +766,14 @@ export async function handlerFor(
 				req.headers.cookie?.match(
 					/(?:^|; *)recall=([a-f0-9]{64})(?:;|$)/,
 				)?.[1] ?? "";
+			if (p.action.startsWith("google_") && req.headers["x-recall-space"]) {
+				const space = await db.transaction(
+					async (t) => (await session(t, key))?.space,
+				);
+				if (!space) throw new Fault(401, "Sign in again.");
+				if (req.headers["x-recall-space"] !== space)
+					throw new Fault(409, "Workspace changed. Reload to continue.");
+			}
 			if (p.action === "google_connect") {
 				res.end(
 					JSON.stringify({
@@ -680,15 +812,19 @@ export async function handlerFor(
 						result.space,
 					),
 				);
-				res.end(JSON.stringify(resultState));
+				await sendText(res, JSON.stringify(resultState));
 				return;
 			}
-			let chunks: Chunk[] | undefined, expected: string | undefined;
+			const active = req.headers["x-recall-space"];
+			let chunks: Chunk[] | undefined,
+				expected = typeof active === "string" ? active : undefined;
 			if (p.action === "ingest") {
 				expected = await db.transaction(
 					async (t) => (await session(t, key))?.space,
 				);
 				if (!expected) throw new Fault(401, "Sign in again.");
+				if (active && active !== expected)
+					throw new Fault(409, "Workspace changed. Reload before importing.");
 				try {
 					if ("pages" in p) {
 						ensure(
@@ -745,8 +881,9 @@ export async function handlerFor(
 				),
 			);
 			if (cookie) res.setHeader("Set-Cookie", cookie);
-			res.end(JSON.stringify(result));
+			await sendText(res, JSON.stringify(result));
 		} catch (e) {
+			if (res.destroyed || res.headersSent) return;
 			res.statusCode =
 				e instanceof Fault
 					? e.code

@@ -1,0 +1,319 @@
+.brief {
+	border: 1px solid var(--line);
+	border-radius: 18px;
+	padding: 15px 22px 10px;
+	margin: 0 0 20px;
+	background: linear-gradient(105deg, var(--panel), var(--hint));
+}
+.brief .flat {
+	padding-left: 0;
+}
+.brief .eyebrow {
+	gap: 9px;
+}
+.brief .primary {
+	margin-bottom: 5px;
+}
+.brief .flat svg {
+	width: 15px;
+}
+.lab {
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+	background:
+		radial-gradient(ellipse at 80% 30%, #8765de38, transparent 55%),
+		radial-gradient(ellipse at 20% 0%, var(--hint), transparent 65%),
+		var(--panel);
+	padding: 36px;
+}
+.lab:before {
+	content: "";
+	inset: 0;
+	position: absolute;
+	z-index: -1;
+	background: radial-gradient(#c4b8ed49 0.8px, transparent 1px);
+	background-size: 20px 20px;
+	mask-image: linear-gradient(90deg, transparent 30%, black);
+}
+.lab h2 {
+	font-size: clamp(32px, 3vw, 48px);
+	margin-top: 16px;
+}
+.labCopy {
+	max-width: min(65%, 540px);
+}
+.lab p {
+	color: var(--dim);
+	margin-bottom: 0;
+}
+.lab .flex {
+	margin: 15px 0;
+}
+.orbit {
+	position: absolute;
+	right: 6%;
+	top: 50%;
+	translate: 0 -50%;
+	width: min(30%, 305px);
+	height: auto;
+	z-index: -1;
+	color: var(--lilac);
+	filter: drop-shadow(0 0 10px #b296f884);
+	animation: revolve 36s linear infinite;
+}
+@keyframes revolve {
+	to {
+		transform: rotate(360deg);
+	}
+}
+.scoreSummary {
+	display: grid;
+	gap: 6px;
+	margin-top: 12px;
+}
+.scoreSummary strong {
+	font: 600 52px var(--display);
+	letter-spacing: -0.06em;
+}
+.activity {
+	display: grid;
+	grid-template-columns: repeat(14, 1fr);
+	gap: 5px;
+	margin: 22px 0;
+}
+.activity span {
+	display: block;
+	aspect-ratio: 1;
+	background: var(--line);
+	border-radius: 4px;
+}
+.activity .lit {
+	background: var(--mint);
+	box-shadow: 0 0 10px #71ddc845;
+}
+.roundLine {
+	border-bottom: 1px solid var(--line);
+	padding: 14px 0;
+}
+.roundLine progress {
+	width: 24%;
+}
+.practice {
+	max-width: 840px;
+	margin: 0 auto;
+	padding: clamp(20px, 4vw, 50px);
+	background:
+		linear-gradient(150deg, var(--hint), transparent 45%), var(--panel);
+}
+.practice progress {
+	margin: 25px 0;
+}
+.practice h2 {
+	margin: 21px 0 35px;
+	line-height: 1.4;
+	font-size: clamp(22px, 2.1vw, 32px);
+}
+.practice .answers {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	margin: 16px 0;
+}
+.answers button {
+	justify-content: flex-start;
+	text-align: left;
+	padding: 17px 15px;
+	font-size: 16px;
+	min-width: 0;
+}
+.answers kbd {
+	margin-left: 0;
+	margin-right: 7px;
+	color: var(--dim);
+}
+.reveal {
+	border-top: 1px solid var(--line);
+	padding-top: 22px;
+	animation: enter 0.36s;
+}
+.reveal h3 {
+	color: var(--mint);
+}
+.reveal p {
+	margin-bottom: 24px;
+}
+#clippings {
+	columns: 2 350px;
+	column-gap: 16px;
+}
+.clipping {
+	display: inline-block;
+	vertical-align: top;
+	width: 100%;
+	break-inside: avoid;
+	white-space: normal;
+}
+.clipping blockquote {
+	border-left: 3px solid var(--accent);
+	padding: 10px 16px;
+	margin: 16px 0;
+	background: var(--hint);
+	border-radius: 0 12px 12px 0;
+	line-height: 1.7;
+	white-space: pre-wrap;
+}
+.clipping .chip {
+	max-width: 100%;
+}
+#jumpPassage {
+	min-width: 115px;
+}
+.readerChunk {
+	scroll-margin: 10px;
+}
+.readerChunk h3 {
+	font-size: 16px;
+	color: var(--dim);
+}
+.readerChunk button {
+	color: var(--accent);
+}
+#versionPick {
+	margin-top: 12px;
+}
+#versionPick .grow,
+[data-action="practice"] .grow {
+	min-width: min(190px, 100%);
+}
+.diff .box {
+	margin-top: 14px;
+	white-space: normal;
+}
+.diff .box p {
+	margin-top: 0;
+}
+.diff > div:first-child h2 {
+	color: #ffa5a5;
+}
+.diff > div + div h2 {
+	color: var(--mint);
+}
+.trail {
+	border-left: 1px solid var(--line);
+	padding-left: 25px;
+}
+.trail h2 {
+	margin: 22px 0 18px;
+	position: relative;
+}
+.trail h2:before {
+	position: absolute;
+	content: "";
+	width: 11px;
+	height: 11px;
+	background: var(--accent);
+	box-shadow: 0 0 12px var(--accent);
+	left: -31px;
+	top: 8px;
+	border-radius: 50%;
+}
+.trail .box {
+	white-space: normal;
+}
+.trail h3 {
+	margin-top: 8px;
+}
+.rail .navlabel {
+	margin-top: 13px;
+}
+.rail .brand {
+	margin-bottom: 4px;
+}
+@media (max-height: 815px) {
+	.rail {
+		padding-top: 16px;
+		gap: 1px;
+	}
+	.rail .navlabel {
+		margin-top: 10px;
+	}
+	.rail button {
+		min-height: 36px;
+		padding-block: 7px;
+	}
+}
+@media (max-width: 730px) {
+	.brief {
+		padding: 15px;
+	}
+	.brief .flex {
+		gap: 5px;
+	}
+	.practice .answers {
+		grid-template-columns: 1fr;
+	}
+	.lab {
+		padding: 20px;
+	}
+	.lab h2 {
+		font-size: 28px;
+	}
+	.orbit {
+		width: 105px;
+		top: 46px;
+		right: 1%;
+	}
+	.labCopy {
+		max-width: none;
+	}
+	.labCopy h2 {
+		max-width: 72%;
+	}
+	.labCopy p {
+		margin-top: 24px;
+	}
+	#clippings {
+		columns: 1;
+	}
+	.trail {
+		padding-left: 12px;
+	}
+	.trail h2:before {
+		left: -18px;
+	}
+	.brief .primary {
+		width: 100%;
+	}
+}
+.pace {
+	background:
+		radial-gradient(ellipse at 50% 130%, var(--hint), transparent 90%),
+		var(--panel);
+	text-align: center;
+	margin: 1rem 0;
+}
+#pacePos {
+	justify-content: center;
+}
+#paceText {
+	display: grid;
+	place-items: center;
+	min-height: 9rem;
+	font-size: clamp(1.35rem, 4vw, 2.05rem);
+	letter-spacing: -0.03em;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+#paceTrack {
+	width: 100%;
+	accent-color: var(--accent);
+	height: 7px;
+}
+#pacePlay {
+	min-width: 6rem;
+}
+.pace + .flex {
+	margin-bottom: 1rem;
+}

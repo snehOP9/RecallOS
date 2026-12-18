@@ -1,0 +1,105 @@
+win32 v26.13.1 Chrome via Playwright Other outstanding checks are listed in docs/TESTING.md
+npm ci
+
+> recallos@1.0.0 postinstall
+> node assets.mjs
+
+
+added 60 packages, and audited 61 packages in 7s
+
+12 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+Exit 0
+npm audit
+found 0 vulnerabilities
+
+Exit 0
+npm run check
+
+> recallos@1.0.0 check
+> tsc && biome lint --diagnostic-level=error . && npm test
+
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3231.8492ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (467.7543ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (224.609ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (309.6435ms)
+✔ AUT expired session and RATE authentication cap (681.7882ms)
+Signup []
+Navigation ms 328.8999999985099
+Today dark []
+Today []
+Ask []
+Search []
+Library []
+Studio []
+Notebook []
+Timeline []
+Constellation []
+Tasks []
+Flashcards []
+Collections []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (3.5146ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (947.4869ms)
+  ✔ Pinned sources persist, filter and open from Quick Find (440.8536ms)
+  ✔ E2E-04 task confirmation and completion (236.7802ms)
+  ✔ Edit, reopen and filter a completed task (221.9576ms)
+  ✔ Due queue advances after rating a card (195.7919ms)
+  ✔ Dark themes and motion preference survive a reload (347.7058ms)
+  ✔ E2E-06 collection private window and revocation (655.9537ms)
+  ✔ Export and import documents (708.2894ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (12377.1402ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (854.7349ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (3.3765ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (40.2192ms)
+✔ Word heading and inline formatting (5.1356ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (2.4732ms)
+✔ CHK-3 CSV headers repeat (4.9455ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.6259ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (15.53ms)
+✔ INJ literal source data across 56 document and HTML pairs (12.7721ms)
+✔ Conflicting sources remain visible with separate citations (0.5734ms)
+✔ AI-3 absent topic has no evidence (0.2258ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (34.3028ms)
+✔ Google API flow rejects replay and imports a selected source with scoped consent (2807.7275ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.0886ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (32.8455ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.1961ms)
+✔ Settings shows saved Google connection separately for each service (5094.4947ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3137.3795ms)
+after purge items 0
+after purge users 0
+after purge sessions 0
+after purge spaces 0
+✔ Local disk archive survives server restart and purge removes every row (4875.6056ms)
+✔ Paper overviews join wrapped lines, keep citations and skip bibliography (14.3997ms)
+✔ Reader journey with a scanned PDF, image, multi-file upload, comparison and study card (10924.1121ms)
+✔ TSK-1 Friday relative to dated note (4.6104ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2698.5176ms)
+✔ Large workspaces stream complete Unicode text across response boundaries (3343.6744ms)
+✔ Source notes and scores are scoped, idempotent, restorable and private when shared (2792.3461ms)
+✔ Study Studio, notes, passage navigation, history, decision search and version changes (19017.5781ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83148.4342
+Checked 30 files in 73ms. No fixes applied.
+
+Exit 0

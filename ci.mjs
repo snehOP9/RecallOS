@@ -1,6 +1,6 @@
 import {spawnSync} from 'node:child_process'
 import {writeFileSync,appendFileSync} from 'node:fs'
-const report='docs/test-reports/2026-12-19-reader.txt'
+const report='docs/test-reports/2026-12-19-studio.txt'
 writeFileSync(report,[process.platform,process.version,'Chrome via Playwright','Other outstanding checks are listed in docs/TESTING.md'].join(' ')+'\n')
 for(const cmd of ['npm ci','npm audit','npm run check']){
 const r=spawnSync(cmd,{shell:true,encoding:'utf8',timeout:220000})

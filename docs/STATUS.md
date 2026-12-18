@@ -18,11 +18,13 @@ F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-e
 | Answers and history | PARTIAL | F, independent extractive turns only |
 | Synthetic evaluation and ablations | TESTED | E, template benchmark only |
 | Preferences | PARTIAL | F, explicit approval and display only |
-| Tasks and Today | PARTIAL | F, limited deadline rules and no generated briefing |
-| Graph and timeline | PARTIAL | F, term-based links, no temporal reconstruction |
+| Tasks and Today | PARTIAL | Daily counts of tasks, cards and pending suggestions. Limited deadline rules |
+| Studio and paced reading | TESTED | [Studio suite](test-reports/2026-12-19-studio.txt), Chrome, generated sample text |
+| Notebook | TESTED | Studio suite, selection, edit, Markdown export, workspace isolation, sharing exclusion and restore |
+| Graph and timeline | PARTIAL | Term-based graph, import-date search, suggested decisions and sentence differences |
 | Cards | PARTIAL | F, fixed intervals |
 | Local collection links and revocation | TESTED | F |
-| Export and import | PARTIAL | F, document and preference restoration only |
+| Export and import | PARTIAL | F, document, notebook, score and preference restoration |
 | Google Drive and Calendar | PARTIAL | 2026-12-18-google-routes.txt, simulated provider only |
 | Promises, advanced insights and GitHub ingestion | PLANNED | No complete workflows |
 | Hosted deployment | PARTIAL | 2026-12-18-hosted.txt, smoke tests only |
