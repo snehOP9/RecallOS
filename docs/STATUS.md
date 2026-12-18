@@ -22,4 +22,5 @@ F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-e
 | Local collection links and revocation | TESTED | F |
 | Export and import | PARTIAL | F, document and preference restoration only |
 | Promises, advanced insights and integrations | PLANNED | No adapters or complete workflows |
-| Hosted deployment | PLANNED | See DEPLOY.md |
+| Hosted deployment | PARTIAL | 2026-12-18-hosted.txt, smoke tests only |
+

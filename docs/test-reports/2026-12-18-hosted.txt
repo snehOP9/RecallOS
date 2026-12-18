@@ -1,0 +1,3 @@
+﻿# Hosted smoke test, 2026-12-18
+Production https://recallos-ecru.vercel.app
+Anonymous GET / 200, POST state 200. Random temporary account signup 200, note ingestion 200, cited answer 200, account purge 200. A second temporary account signup, PDF ingestion, collection creation, link creation, anonymous link read and purge all returned 200. First share attempt returned 404; fixed rewrite and reran successfully. Checks executed using Node fetch and pdf-lib. No live Gemini or OAuth verification. No full hosted security suite.

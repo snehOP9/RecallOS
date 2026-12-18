@@ -418,9 +418,9 @@ async function run(action, data = {}) {
 			show(
 				"Read-only link",
 				empty(
-					"Anyone with this link on this machine can read all selected documents for seven days. Save the link now or revoke it in Collections.",
+					"Anyone with this link can read all selected documents for seven days. Save the link now or revoke it in Collections.",
 				) +
-					`<label>Local link<input readonly value="${e(location.origin + result.path)}"></label>`,
+					`<label>Share link<input readonly value="${e(location.origin + result.path)}"></label>`,
 			);
 			modal.querySelector("input").select();
 			return;
@@ -549,7 +549,7 @@ document.addEventListener("click", (ev) => {
 		case "share":
 			if (
 				confirm(
-					"Allow anyone with the link on this machine to read the full text of every document in this collection for seven days?",
+					"Allow anyone with the link to read the full text of every document in this collection for seven days?",
 				)
 			)
 				run("share", { id });
@@ -680,3 +680,4 @@ document.documentElement.classList.toggle(
 		(!localStorage.theme && matchMedia("(prefers-color-scheme:dark)").matches),
 );
 run("state");
+

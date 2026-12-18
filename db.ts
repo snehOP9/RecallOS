@@ -1,6 +1,7 @@
 ﻿import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { readFileSync } from "node:fs";
+import pg from "pg";
 import {
 	randomBytes,
 	createHash,
@@ -16,6 +17,25 @@ export class Fault extends Error {
 }
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function open(path: string) {
+	if (path === "neon") {
+		const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+		return {
+			transaction: async (fn: (t: Transaction) => Promise<any>) => {
+				const client = await pool.connect();
+				try {
+					await client.query("begin");
+					const t = { query: (sql: string, params?: unknown[]) => client.query(sql, params), exec: (sql: string) => client.query(sql) } as unknown as Transaction;
+					const value = await fn(t);
+					await client.query("commit");
+					return value;
+				} catch (error) { await client.query("rollback"); throw error; }
+				finally { client.release(); }
+			},
+			close: () => pool.end(),
+			exec: (sql: string) => pool.query(sql),
+			query: (sql: string, params?: unknown[]) => pool.query(sql, params),
+		} as unknown as PGlite;
+	}
 	const db = new PGlite(path, { extensions: { vector } });
 	await db.exec(readFileSync("schema.sql", "utf8").replace(/^\uFEFF/, ""));
 	return db;

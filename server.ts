@@ -323,8 +323,7 @@ async function run(
 		),
 	};
 }
-export async function serve(port = 4317, path = "./data") {
-	const db = await open(path);
+export async function handlerFor(db: Awaited<ReturnType<typeof open>>, port = 4317, hosted = false) {
 	const files = new Map([
 		["/", "index.html"],
 		["/style.css", "style.css"],
@@ -333,7 +332,7 @@ export async function serve(port = 4317, path = "./data") {
 	let reset = 0,
 		total = 0,
 		auths = 0;
-	const server = createServer(async (req, res) => {
+	return async (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
 		res.setHeader(
 			"Content-Security-Policy",
 			"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -343,8 +342,15 @@ export async function serve(port = 4317, path = "./data") {
 		res.setHeader("Referrer-Policy", "no-referrer");
 		res.setHeader("Content-Type", "application/json");
 		try {
-			const host = "127.0.0.1:" + port;
-			if (req.headers.host !== host) throw new Fault(403, "Invalid host.");
+			const host = hosted ? req.headers.host : "127.0.0.1:" + (port || req.socket.localPort);
+			if (!host || (hosted ? ![process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].includes(host) : req.headers.host !== host)) throw new Fault(403, "Invalid host.");
+			const token = hosted ? new URL(req.url ?? '/', 'https://localhost').searchParams.get('share') : null;
+			if (req.method === 'GET' && token && /^[a-f0-9]{64}$/.test(token)) {
+				const data = await db.transaction(t => shared(t, token));
+				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+				res.end(data);
+				return;
+			}
 			if (
 				req.method === "GET" &&
 				/^\/share\/[a-f0-9]{64}$/.test(req.url ?? "")
@@ -370,7 +376,7 @@ export async function serve(port = 4317, path = "./data") {
 			if (req.method !== "POST" || req.url !== "/api")
 				throw new Fault(404, "Unknown route.");
 			if (
-				req.headers.origin !== "http://" + host ||
+				req.headers.origin !== (hosted ? "https://" : "http://") + host ||
 				req.headers["content-type"]?.split(";")[0] !== "application/json"
 			)
 				throw new Fault(403, "Invalid origin or content type.");
@@ -378,7 +384,11 @@ export async function serve(port = 4317, path = "./data") {
 				reset = Date.now() + 60000;
 				total = auths = 0;
 			}
-			if (++total > 180) throw new Fault(429, "Try again in a minute.");
+			if (hosted) {
+				const ip = String(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0];
+				const limited = await db.transaction(async t => (await t.query<{n:number}>("insert into rate_limits (key,bucket,n) values ($1,date_trunc('minute',now()),1) on conflict (key,bucket) do update set n=rate_limits.n+1 returning n", [hash(ip)])).rows[0].n);
+				if (limited > 30) throw new Fault(429, "Try again in a minute.");
+			} else if (++total > 180) throw new Fault(429, "Try again in a minute.");
 			const parts: Buffer[] = [];
 			let size = 0;
 			for await (const part of req) {
@@ -429,7 +439,7 @@ export async function serve(port = 4317, path = "./data") {
 						cookie =
 							"recall=" +
 							k +
-							"; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
+							"; HttpOnly; SameSite=Strict; Path=/; " + (hosted ? "Secure; " : "") + "Max-Age=" +
 							(k ? 28800 : 0);
 					},
 					chunks,
@@ -451,7 +461,11 @@ export async function serve(port = 4317, path = "./data") {
 				}),
 			);
 		}
-	});
+	};
+}
+export async function serve(port = 4317, path = "./data") {
+	const db = await open(path);
+	const server = createServer(await handlerFor(db, port));
 	await new Promise<void>((resolve, reject) => {
 		server.once("error", reject);
 		server.listen(port, "127.0.0.1", () => {
@@ -469,3 +483,4 @@ export async function serve(port = 4317, path = "./data") {
 	};
 }
 if (import.meta.main) console.log((await serve()).url);
+
