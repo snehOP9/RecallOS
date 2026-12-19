@@ -181,7 +181,7 @@ const studio = (() => {
 				doc.body.chunks
 					.map(
 						(c, j) =>
-							`<section id="passage-${j}" class="readerChunk ${j === i ? "passage" : ""}"><div class="flex spread"><h3>Page ${c.page} · Passage ${j + 1}</h3>${button("clip", icon("Notebook") + "Save passage", "flat", doc.id + "|" + j)}</div><p dir="auto">${e(c.text)}</p></section>`,
+							`<section id="passage-${j}" class="readerChunk ${j === i ? "passage" : ""}"><div class="flex spread"><h3>Page ${c.page} · Passage ${j + 1}</h3>${button("bookmark", doc.body.bookmark === j ? "Bookmarked" : "Bookmark", "flat", doc.id + "|" + j, "Bookmark passage " + (j + 1))}${button("clip", icon("Notebook") + "Save passage", "flat", doc.id + "|" + j)}</div><p dir="auto">${e(c.text)}</p></section>`,
 					)
 					.join(""),
 		);
@@ -311,7 +311,11 @@ const studio = (() => {
 			rounds = history(docs),
 			answered = rounds.reduce((n, r) => n + r.total, 0),
 			correct = rounds.reduce((n, r) => n + r.correct, 0);
-		const days = new Set(rounds.map((r) => localDate(r.saved)));
+		const days = new Map();
+		for (const r of rounds) {
+			const key = localDate(r.saved);
+			days.set(key, (days.get(key) || 0) + 1);
+		}
 		let streak = 0;
 		for (let j = 0; j < days.size + 1; j++) {
 			const dateLabel = day(-j);
@@ -343,7 +347,7 @@ const studio = (() => {
 		{ length: 28 },
 		(_, i) => {
 			const d = day(-i);
-			return `<p>${d} ${e(state.zone)} · ${rounds.filter((r) => localDate(r.saved) === d).length}</p>`;
+			return `<p>${d} ${e(state.zone)} · ${days.get(d) || 0}</p>`;
 		},
  ).join(
 		"",

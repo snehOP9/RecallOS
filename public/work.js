@@ -12,6 +12,7 @@ const send = (type) => {
 };
 function clearViews(explicit = false) {
 	epoch++;
+	planner.reset();
 	saveSerial++;
 	if (explicit)
 		for (const k of Object.keys(sessionStorage))
@@ -107,20 +108,29 @@ for (const type of ["online", "offline"])
 			? "Back online. Retry any failed saves."
 			: "Offline. Keep editing and reconnect to save.";
 	});
+let dateZone, dayFormat, titleFormat;
+function refreshDateFormats() {
+	const zone = state.zone || "UTC";
+	if (dateZone === zone) return;
+	dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+	titleFormat = new Intl.DateTimeFormat(undefined, {
+		timeZone: zone,
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+	});
+	dateZone = zone;
+}
 function localDate(timestamp) {
-	return new Intl.DateTimeFormat("sv-SE", {
-		timeZone: state.zone || "UTC",
-	}).format(new Date(timestamp));
+	refreshDateFormats();
+	return dayFormat.format(new Date(timestamp));
+}
+function date(timestamp) {
+	refreshDateFormats();
+	return titleFormat.format(new Date(timestamp));
 }
 function day(offset = 0) {
-	return new Date(
-		Date.parse(
-			new Intl.DateTimeFormat("sv-SE", {
-				timeZone: state.zone || "UTC",
-			}).format(new Date()),
-		) +
-			offset * 86400000,
-	)
+	return new Date(Date.parse(localDate(Date.now())) + offset * 86400000)
 		.toISOString()
 		.slice(0, 10);
 }
@@ -319,7 +329,7 @@ function summary(items) {
 		.join(" · ");
 }
 function settings() {
-	return `<section><h2>Security</h2>${button("security", "Account security")}<p>Verify your email before relying on password recovery.</p></section><section><h2>Appearance and review dates</h2><label>Palette<select id="paletteChoice">${["ember", "glacier", "light", "system"].map((x) => `<option ${localStorage.theme === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Reading width<select id="widthChoice"><option>Standard</option><option ${localStorage.width === "Narrow" ? "selected" : ""}>Narrow</option></select></label>${form(
+	return `<section><h2>Security</h2>${button("security", "Account security")}<p>Save a one-time recovery key before you need it.</p></section><section><h2>Appearance and review dates</h2><label>Palette<select id="paletteChoice">${["ember", "glacier", "light", "system"].map((x) => `<option ${localStorage.theme === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Reading width<select id="widthChoice"><option>Standard</option><option ${localStorage.width === "Narrow" ? "selected" : ""}>Narrow</option></select></label>${form(
 		"zone",
 		`<label>Time zone<input name="zone" list="zones" value="${e(state.zone)}"></label><datalist id="zones">${Intl.supportedValuesOf(
 			"timeZone",
@@ -341,14 +351,24 @@ async function secure(action, data = {}) {
 		if (action === "security")
 			show(
 				"Account security",
-				`<p>${result.verified ? "Email verified" : button("verify", "Request verification link")}</p><h3>Sessions</h3>${result.sessions.map((x) => `<p>${x.current ? "This session" : "Other session"} · expires ${e(new Date(x.expires).toLocaleString())}</p>`).join("")}${button("signOthers", "Sign out other sessions")}<h3>Change password</h3>${form("password", credentialsFields() + field("next", "New password · 12–128 characters", "password", 128), "Change password")}<h3>Authenticator</h3>${form("factor", credentialsFields(), result.enabled ? "Disable two-factor authentication" : "Set up two-factor authentication")}`,
+				`<p>${result.verified ? "Email verified" : result.mailReady ? button("verify", "Request verification link") : "Email verification is unavailable on this server."}</p><h3>Password recovery key</h3><p>${result.ticketExpiry ? "Key expires " + e(new Date(result.ticketExpiry).toLocaleDateString()) + ". Creating another immediately replaces it." : "Create a one-time key to reset a forgotten password without email."} Password and authenticator changes invalidate it.</p>${form("recoveryKey", credentialsFields(), result.ticketExpiry ? "Replace recovery key" : "Create recovery key")}<h3>Sessions</h3>${result.sessions.map((x) => `<p>${x.current ? "This session" : "Other session"} · expires ${e(new Date(x.expires).toLocaleString())}</p>`).join("")}${button("signOthers", "Sign out other sessions")}<h3>Change password</h3>${form("password", credentialsFields() + field("next", "New password · 12–128 characters", "password", 128), "Change password")}<h3>Authenticator</h3>${form("factor", credentialsFields(), result.enabled ? "Disable two-factor authentication" : "Set up two-factor authentication")}`,
+			);
+		else if (result.ticket)
+			show(
+				"Save your password recovery key",
+				'<p>This key is shown once. Store it in a password manager. Anyone with this key and your email can reset your password unless two-factor authentication is enabled.</p><code class="recoveryKey">' +
+					e(result.ticket) +
+					"</code><p>Use once before " +
+					e(new Date(result.ticketExpiry).toLocaleDateString()) +
+					". If enabled, your authenticator or its separate recovery code is still required.</p>" +
+					button("close", "I saved my key", "primary"),
 			);
 		else if (result.secret)
 			show(
 				"Authenticator setup",
 				`<p>Enter this key in your authenticator and confirm the code. Keep it private.</p><code>${e(result.secret)}</code>${form("factor", credentialsFields() + `<input type="hidden" name="secret" value="${e(result.secret)}">`, "Enable and sign out")}`,
 			);
-		else if (["password", "reset", "factor"].includes(action)) {
+		else if (["password", "reset", "factor", "redeemKey"].includes(action)) {
 			send("logout");
 			clearViews(true);
 			show(
@@ -424,14 +444,30 @@ function workAction(action, id, target) {
 				n.type === "text" ? "Hide password" : "Show password";
 			break;
 		}
+		case "useTicket":
+			show(
+				"Reset with a saved key",
+				form(
+					"redeemKey",
+					field("email", "Account email", "email", 254) +
+						'<label>48-character password recovery key<input type="password" name="ticket" required minlength="48" maxlength="48" autocomplete="off" spellcheck="false"></label><label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><label>Authenticator or second-factor recovery code if enabled<input name="code" autocomplete="one-time-code"></label>',
+					"Reset password",
+				),
+			);
+			break;
 		case "forgot":
 			show(
 				"Recover access",
-				form(
-					"forgot",
-					field("email", "Verified email", "email", 254),
-					"Request reset link",
-				),
+				button("useTicket", "Use a saved recovery key") +
+					"<h3>By email</h3>" +
+					empty(
+						"Email reset requires a verified account and a configured sender.",
+					) +
+					form(
+						"forgot",
+						field("email", "Verified email", "email", 254),
+						"Request reset link",
+					),
 			);
 			break;
 		case "security":
@@ -732,6 +768,7 @@ const measureNav = new ResizeObserver(([entry]) => {
 		);
 });
 function setupWork() {
+	planner.updateTime();
 	measureNav.disconnect();
 	if ($(".mobile")) measureNav.observe($(".mobile"));
 	if ($("#taskQuery"))
@@ -845,6 +882,7 @@ function navRail() {
 		'<div class="navlabel">Library</div>' +
 		["Notebook", "Collections", "Timeline", "Constellation"].map(go).join("") +
 		'<div class="navlabel">Study</div>' +
+		go("Planner") +
 		go("Flashcards") +
 		'<div class="navlabel">Personal</div>' +
 		go("Memory") +
@@ -906,7 +944,7 @@ function childNav() {
 			"Timeline",
 			"Constellation",
 		],
-		study = ["Studio", "Flashcards"];
+		study = ["Studio", "Flashcards", "Planner"];
 	const family = library.includes(page)
 		? library
 		: study.includes(page)

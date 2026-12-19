@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdir, writeFile, rename, access } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const dir = "Screenshots/Remediation";
+const dir = "Screenshots/Features";
 await mkdir(dir, { recursive: true });
 const app = await serve(0, "memory://");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -167,10 +167,18 @@ try {
 	await shot("Pinned-sources");
 	await click(".row .link");
 	await shot("Source-reader");
+	await act("bookmark");
+	await at('[data-do=bookmark]:has-text("Bookmarked")').waitFor();
+	await shot("Saved-position");
 	await close();
 	await p.keyboard.press("/");
 	await at("#filter").fill("ridge");
 	await shot("Search");
+	await act("saveSearch");
+	await at("dialog [name=title]").fill("Ridge fieldwork");
+	await click("dialog .primary");
+	await at("[data-do=loadSearch]").waitFor();
+	await shot("Saved-search");
 	await go("Ask");
 	await shot("Ask");
 	await at("[name=query]").fill("Where does the Lake Mira trail start?");
@@ -182,7 +190,12 @@ try {
 	await close();
 	await p.getByText("Retrieval inspector", { exact: true }).click();
 	await shot("Retrieval-inspector");
-	await go("Studio");await shot("Studio");await go("Notebook");await shot("Notebook");
+	await go("Planner");
+	await shot("Planner");
+	await go("Studio");
+	await shot("Studio");
+	await go("Notebook");
+	await shot("Notebook");
 	await go("Timeline");
 	await shot("Timeline");
 	await go("Constellation");
@@ -219,7 +232,11 @@ try {
 	await close();
 	await act("share");
 	const link = await at("dialog input").inputValue();
-	await at("dialog input").evaluate(n=>n.value="Private demo link hidden");
+	await act("previewShare");
+	await at("#sharePreview .previewCard img").waitFor();
+	await at("dialog input").evaluate(
+		(n) => (n.value = "Private demo link hidden"),
+	);
 	await shot("Share-link");
 	await close();
 	await p.goto(link);
@@ -318,7 +335,10 @@ try {
 	for (const k of [
 		"Library",
 		"Search",
-		"Ask", "Studio", "Notebook",
+		"Ask",
+		"Studio",
+		"Planner",
+		"Notebook",
 		"Timeline",
 		"Constellation",
 		"Tasks",
@@ -327,9 +347,13 @@ try {
 		"Memory",
 		"Settings",
 	]) {
-		if(["Library","Ask","Studio"].includes(k))await click(".mobile [data-go="+k+"]");
-else if(k==="Search")await at("#filter").fill("ridge");
-else {await click(".mobile [data-go=More]");await click(".palette [data-go=" + k + "]");}
+		if (["Library", "Ask", "Studio"].includes(k))
+			await click(".mobile [data-go=" + k + "]");
+		else if (k === "Search") await at("#filter").fill("ridge");
+		else {
+			await click(".mobile [data-go=More]");
+			await click(".palette [data-go=" + k + "]");
+		}
 		await shot("Mobile-" + k);
 	}
 	await act("logout");

@@ -19,10 +19,10 @@ for(const engine of [chromium,firefox,webkit]){
  stage="ask";await p.click("[data-do=quickAsk]");await p.click("[data-action=ask] .primary");await p.click("[data-do=hit]")
  assert.match(await p.innerText("dialog"),/Alpine|northern|expedition/i)
  await p.keyboard.press("Escape");await p.waitForSelector("dialog",{state:"hidden"})
- stage="more";await p.click(".mobile [data-go=More]");await p.click("dialog [data-go=Settings]")
+ stage="planner";await p.click(".mobile [data-go=More]");await p.click("dialog [data-go=Planner]");await p.waitForSelector(".weekDays");stage="more";await p.click(".mobile [data-go=More]");await p.click("dialog [data-go=Settings]")
  await p.waitForSelector(".settings");assert.equal(await p.locator(".mobile [data-go=More]").getAttribute("aria-current"),"page")
  stage="logout";await p.click("[data-do=logout]");await p.waitForSelector("[name=email]");assert.deepEqual(errors,[])
- console.log("PASS",engine.name(),b.version(),"mobile signup, sample, ask, citation, more, settings, logout")
+ console.log("PASS",engine.name(),b.version(),"mobile signup, sample, ask, citation, planner, more, settings, logout")
  }catch(e){console.log("FAIL",engine.name(),stage,e.message.slice(0,280));process.exitCode=1}
  finally{await b?.close()}
 }

@@ -36,13 +36,13 @@ for (const sel of ['.doc [data-do=pin]','.doc [data-do=remove]','.doc .link','he
 const n=p.locator(sel).first();await n.evaluate(n=>n.scrollIntoView({block:'center'}))
 assert.ok(await n.evaluate(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44&&[[r.left+1,r.y+r.height/2],[r.right-1,r.y+r.height/2],[r.x+r.width/2,r.top+1],[r.x+r.width/2,r.bottom-1]].every(([x,y])=>n.contains(document.elementFromPoint(x,y)))}),sel+" "+width)
 }
-for(const k of ["Tasks","Settings","Notebook","Collections","Timeline","Constellation","Flashcards","Memory"]){
+for(const k of ["Planner","Tasks","Settings","Notebook","Collections","Timeline","Constellation","Flashcards","Memory"]){
 await p.tap(".mobile [data-go=More]");await p.tap("dialog [data-go="+k+"]")
 assert.equal(await p.getAttribute(".mobile [aria-current]","data-go"),"More")
 }
 await p.tap(".mobile [data-go=Library]")
 }
-console.log("PASS RS01 NV03 touch hit testing and eight More routes at 360 and 390")
+console.log("PASS RS01 NV03 touch hit testing and nine More routes at 360 and 390")
 await p.setViewportSize({width:1440,height:900})
 await p.once('dialog',d=>d.dismiss());await act("remove").click();assert.equal((await call("state")).items.filter(x=>x.kind==='doc').length,1)
 await nav("Tasks");await p.locator("[name=review]").first().check();await p.locator("[name=review]").last().check()
@@ -62,7 +62,7 @@ assert.equal(await p.locator('[data-do=update]').count(),0)
 console.log("PASS FT07 UI02 next review matches four local calendar days",expected)
 await nav('Settings');await p.selectOption('#paletteChoice','light')
 await p.evaluate(axe.source)
-for(const dest of ["Settings","Today","Library","Ask","Tasks","Studio","Notebook","Collections","Timeline","Constellation","Flashcards","Memory"]){
+for(const dest of ["Planner","Settings","Today","Library","Ask","Tasks","Studio","Notebook","Collections","Timeline","Constellation","Flashcards","Memory"]){
 await nav(dest)
 const problems=await p.evaluate(async()=> (await axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa']})).violations.map(v=>[v.id,v.nodes[0].target.join(' '),v.nodes[0].failureSummary?.slice(0,160)]))
 if(problems.length)errors.push([dest,problems])
@@ -75,5 +75,5 @@ await call('signup',{email:randomUUID()+'@example.org',password:randomUUID()})
 await p.reload();await p.waitForSelector('[name=query]');assert.equal(await p.inputValue('[name=query]'),"")
 console.log("PASS FT02 browser account change isolates encrypted draft")
 assert.deepEqual(errors,[])
-console.log("PASS Light axe 12 routes, system palette change, clean console")
+console.log("PASS Light axe 13 routes, system palette change, clean console")
 }finally{await b.close();await app.close()}

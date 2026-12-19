@@ -68,6 +68,11 @@ const request = z.union([
 		round: roundScore,
 	}),
 	z.strictObject({
+		action: z.literal("bookmark"),
+		id: z.uuid(),
+		ordinal: z.number().int().nonnegative().nullable(),
+	}),
+	z.strictObject({
 		action: z.literal("pin"),
 		id: z.uuid(),
 		pinned: z.boolean(),
@@ -230,7 +235,13 @@ async function run(
 	if (p.action === "logout" || p.action === "purge") {
 		if (p.action === "purge") {
 			ensure(p.email === s.email, "Email did not match.");
+			const owned = await t.query<{ id: string }>(
+				"select id from spaces where owner=$1",
+				[s.uid],
+			);
 			await t.query("delete from users where id=$1", [s.uid]);
+			cookie("");
+			return { email: "", removedSpaces: owned.rows.map((row) => row.id) };
 		} else await t.query("delete from sessions where token=$1", [hash(key)]);
 		cookie("");
 		return { email: "" };
@@ -653,6 +664,7 @@ async function run(
 			} else if (item.kind === "doc") {
 				const d = z
 					.object({
+						bookmark: z.number().int().nonnegative().nullable().optional(),
 						tags: z.array(field(40)).max(20).default([]),
 						dismissed: z.array(z.number().int()).max(5000).default([]),
 						typed: z.boolean().default(false),
@@ -676,6 +688,10 @@ async function run(
 					.parse(item.body);
 				ensure(++count <= 100);
 				ensure(
+					d.bookmark == null || d.bookmark < d.chunks.length,
+					"Invalid bookmark position.",
+				);
+				ensure(
 					d.notes.every((n) => d.chunks[n.ordinal]?.text.includes(n.quote)) &&
 						d.rounds.every((r) => r.correct <= r.total),
 					"Invalid notes or quiz scores.",
@@ -698,6 +714,7 @@ async function run(
 					item,
 					{
 						chunks: rebuilt,
+						bookmark: d.bookmark,
 						tags: d.tags,
 						dismissed: d.dismissed,
 						typed: d.typed,
@@ -785,6 +802,17 @@ async function run(
 			p.id,
 		]);
 		if (active) return { path: "/share/" + token, revision: prefs.revision };
+	}
+	if (p.action === "bookmark") {
+		const doc = docs.find((x) => x.id === p.id);
+		ensure(
+			doc && (p.ordinal === null || doc.body.chunks[p.ordinal]),
+			"Choose an existing source passage.",
+		);
+		await t.query(
+			"update items set body=jsonb_set(body,'{bookmark}',$1::jsonb) where id=$2 and kind='doc'",
+			[JSON.stringify(p.ordinal), p.id],
+		);
 	}
 	if (p.action === "pin") {
 		if (!docs.some((i) => i.id === p.id))
@@ -1017,6 +1045,7 @@ async function run(
 					body:
 						kind === "doc"
 							? {
+									bookmark: body.bookmark,
 									tags: body.tags || [],
 									dismissed: body.dismissed || [],
 									typed: !!body.typed,
@@ -1051,6 +1080,18 @@ async function sendText(res: ServerResponse, text: string) {
 	}
 	await pipeline(parts(), res);
 }
+export function googleRedirect(host: string) {
+	const redirect = "https://" + host + "/api/oauth/google/callback";
+	if (
+		process.env.GOOGLE_REDIRECT_URI &&
+		process.env.GOOGLE_REDIRECT_URI !== redirect
+	)
+		throw new Fault(
+			503,
+			"Google sign-in is unavailable on this address. Use the registered site.",
+		);
+	return redirect;
+}
 export async function handlerFor(
 	db: Awaited<ReturnType<typeof open>>,
 	port = 4317,
@@ -1064,6 +1105,9 @@ export async function handlerFor(
 		["/import.js", "import.js"],
 		["/studio.js", "studio.js"],
 		["/work.js", "work.js"],
+		["/planner.js", "planner.js"],
+		["/library-tools.js", "library-tools.js"],
+		["/planner.css", "planner.css"],
 		["/boot.js", "boot.js"],
 		["/sw.js", "sw.js"],
 		["/manifest.json", "manifest.json"],
@@ -1159,8 +1203,7 @@ export async function handlerFor(
 					clientId: GOOGLE_CLIENT_ID,
 					clientSecret: GOOGLE_CLIENT_SECRET,
 					encryptionKey: GOOGLE_TOKEN_ENCRYPTION_KEY,
-					redirect:
-						"https://recallos-ecru.vercel.app/api/oauth/google/callback",
+					redirect: googleRedirect(host),
 				};
 			};
 			const incoming = new URL(req.url ?? "/", "https://localhost");
@@ -1195,7 +1238,7 @@ export async function handlerFor(
 					.replaceAll(">", "&gt;");
 				await sendText(
 					res,
-					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><meta name="description" content="A read-only RecallOS collection. Open the link to view the shared sources."><meta property="og:title" content="Shared collection · RecallOS"><meta property="og:description" content="Open the link to read the selected documents."><meta property="og:image" content="https://recallos-ecru.vercel.app/cover.png"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
+					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><meta name="description" content="A read-only RecallOS collection. Open the link to view the shared sources."><meta property="og:title" content="Shared collection · RecallOS"><meta property="og:description" content="Open the link to read the selected documents."><meta property="og:image" content="${hosted ? "https" : "http"}://${host}/cover.png"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
 				);
 			}
 			const token = hosted
@@ -1284,7 +1327,8 @@ export async function handlerFor(
 					await throttle(
 						"security:" +
 							hash(
-								secure.data.action === "forgot"
+								secure.data.action === "forgot" ||
+									secure.data.action === "redeemKey"
 									? secure.data.email
 									: key || host,
 							),

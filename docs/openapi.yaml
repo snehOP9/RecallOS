@@ -14,6 +14,54 @@
     }
   },
   "paths": {
+    "/library-tools.js": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/planner.js": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/planner.css": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/work.js": {
       "get": {
         "responses": {
@@ -322,7 +370,7 @@
     },
     "/api": {
       "post": {
-        "description": "Cookie required except signup, login, logged-out state, forgot, confirmEmail and reset. Exact origin required.",
+        "description": "Cookie required except signup, login, logged-out state, forgot, confirmEmail, redeemKey and reset. Exact origin required.",
         "security": [
           {},
           {
@@ -467,6 +515,38 @@
                           "action",
                           "id",
                           "round"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "bookmark"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "ordinal": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "id",
+                          "ordinal"
                         ],
                         "additionalProperties": false
                       },
@@ -1178,6 +1258,66 @@
                         "properties": {
                           "action": {
                             "type": "string",
+                            "const": "recoveryKey"
+                          },
+                          "password": {
+                            "type": "string",
+                            "minLength": 12,
+                            "maxLength": 128
+                          },
+                          "code": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "password"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "redeemKey"
+                          },
+                          "email": {
+                            "type": "string",
+                            "maxLength": 254,
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          },
+                          "ticket": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{48}$"
+                          },
+                          "password": {
+                            "type": "string",
+                            "minLength": 12,
+                            "maxLength": 128
+                          },
+                          "code": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "email",
+                          "ticket",
+                          "password"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
                             "const": "reset"
                           },
                           "token": {
@@ -1501,12 +1641,45 @@
                     {
                       "type": "object",
                       "properties": {
+                        "ticket": {
+                          "type": "string"
+                        },
+                        "ticketExpiry": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ticket",
+                        "ticketExpiry"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
                         "path": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "path"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "const": ""
+                        },
+                        "removedSpaces": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "removedSpaces"
                       ]
                     },
                     {

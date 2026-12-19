@@ -217,7 +217,7 @@ button.primary {
 .link:hover,
 summary:hover,
 .auth button.flat,
-.box .spread button {
+.box .spread button:not(.primary) {
 	color: var(--accent);
 }
 .pinned svg {
@@ -742,8 +742,8 @@ form[data-action="ask"] {
 	height: 35px;
 }
 .box .task .glyph,
-.box .task:not(:has([name="review"])) .danger,
-.box .task:not(:has([name="review"])) [data-do="edit"] {
+.box:not(.agenda) .task:not(:has([name="review"])) .danger,
+.box:not(.agenda) .task:not(:has([name="review"])) [data-do="edit"] {
 	display: none;
 }
 .box .task .grow {

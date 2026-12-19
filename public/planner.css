@@ -1,0 +1,245 @@
+.planGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr);
+	gap: 18px;
+}
+.planGrid .box {
+	min-width: 0;
+}
+.forecast,
+.timeBox {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 18px;
+}
+.forecast h2,
+.agenda h2 {
+	margin: 8px 0;
+}
+.weekDays {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 8px;
+}
+.weekDays button {
+	flex-direction: column;
+	padding: 12px 0;
+	min-width: 0;
+	gap: 5px;
+	background: transparent;
+	border-color: transparent;
+	transition:
+		background 0.18s,
+		transform 0.18s;
+}
+.weekDays button[aria-pressed="true"] {
+	background: var(--hint);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+.weekDays button:hover {
+	background: var(--raise);
+}
+.weekDays button span,
+.weekDays button small {
+	font-size: 12px;
+}
+.weekDays strong {
+	font-size: 21px;
+	font-family: var(--display);
+}
+.weekDays svg {
+	width: 22px;
+	height: 52px;
+}
+.weekDays rect {
+	transform-origin: bottom;
+	animation: fillPlan 0.4s ease-out;
+}
+@keyframes fillPlan {
+	from {
+		transform: scaleY(0.2);
+	}
+	to {
+		transform: scaleY(1);
+	}
+}
+.weekLegend {
+	color: var(--dim);
+	display: flex;
+	gap: 16px;
+	flex-wrap: wrap;
+	font-size: 13px;
+}
+.weekLegend span:before {
+	content: "";
+	display: inline-block;
+	border-radius: 50%;
+	background: var(--accent);
+	width: 9px;
+	height: 9px;
+	margin-right: 6px;
+}
+.weekLegend span + span:before {
+	background: var(--mint);
+}
+.timeBox {
+	align-items: center;
+	text-align: center;
+	background:
+		radial-gradient(ellipse at 50% -30%, var(--hint), transparent 80%),
+		var(--panel);
+}
+.timeBox .flex {
+	justify-content: center;
+	gap: 4px;
+}
+.timeBox button {
+	padding: 7px 12px;
+}
+.timeBox progress,
+.readingRow progress {
+	width: 100%;
+	height: 7px;
+	accent-color: var(--accent);
+}
+#timeLeft {
+	font: 600 clamp(43px, 5vw, 66px) / 1 var(--display);
+	letter-spacing: -0.045em;
+	font-variant-numeric: tabular-nums;
+}
+.readingRow {
+	display: flex;
+	gap: 18px;
+	align-items: center;
+	justify-content: space-between;
+	padding-block: 18px;
+	border-bottom: 1px solid var(--line);
+}
+.readingRow:last-child {
+	border-bottom: none;
+	padding-bottom: 0;
+}
+.readingRow > div:first-child {
+	flex: 1;
+	min-width: 0;
+}
+.readingRow p {
+	color: var(--dim);
+	margin: 4px 0;
+	font-size: 14px;
+}
+.readingRow h3 {
+	margin: 4px 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.readingRow progress {
+	max-width: 240px;
+}
+.recoveryKey {
+	display: block;
+	user-select: all;
+	overflow-wrap: anywhere;
+	font-size: 17px;
+	line-height: 1.6;
+	border-radius: 12px;
+	padding: 14px;
+	background: var(--raise);
+	color: var(--accent);
+}
+@media (max-width: 1150px) {
+	.planGrid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+}
+@media (max-width: 730px) {
+	.readingRow {
+		display: block;
+	}
+	.readingRow > .flex {
+		margin-top: 12px;
+	}
+	.weekDays {
+		gap: 3px;
+	}
+	.forecast.box {
+		padding: 12px;
+	}
+	.weekDays button {
+		min-width: 0 !important;
+	}
+	.weekDays strong {
+		font-size: 18px;
+	}
+	.weekDays button span {
+		font-size: 11px;
+	}
+	.weekLegend {
+		gap: 9px;
+	}
+	.timeBox .flex {
+		gap: 2px;
+	}
+	.timeBox button {
+		padding-inline: 10px;
+	}
+}
+@media (max-width: 419px) {
+	.weekDays {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.weekDays button {
+		padding: 5px;
+	}
+	.weekDays svg {
+		height: 26px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.weekDays rect {
+		animation: none;
+	}
+}
+.still .weekDays rect {
+	animation: none;
+}
+.savedSearches {
+	margin: 8px 0 18px;
+	gap: 6px;
+}
+.savedSearches > div:empty {
+	display: none;
+}
+.savedSearches span {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 14px;
+	background: var(--hint);
+	max-width: 100%;
+}
+.savedSearches span button:first-child {
+	max-width: 210px;
+	overflow-wrap: anywhere;
+	text-align: left;
+}
+.previewCard {
+	margin: 12px 0;
+	border-radius: 18px;
+	overflow: hidden;
+	background: var(--raise);
+}
+.previewCard img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1200 / 630;
+}
+.previewCard > div {
+	padding: 18px;
+}
+.previewCard p {
+	margin: 6px 0;
+}

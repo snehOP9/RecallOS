@@ -13,7 +13,12 @@ try {
 		const cdp = await page.context().newCDPSession(page);
 		await cdp.send("Performance.enable");
 		await page.addInitScript(() => {
-			const v = (window.metrics = { cls: 0, lcp: null, interactions: {} });
+			const v = (window.metrics = {
+				cls: 0,
+				lcp: null,
+				interactions: {},
+				slowest: null,
+			});
 			new PerformanceObserver((l) => {
 				for (const x of l.getEntries()) if (!x.hadRecentInput) v.cls += x.value;
 			}).observe({ type: "layout-shift", buffered: true });
@@ -21,12 +26,30 @@ try {
 				for (const x of l.getEntries()) v.lcp = x.startTime;
 			}).observe({ type: "largest-contentful-paint", buffered: true });
 			new PerformanceObserver((l) => {
-				for (const x of l.getEntries())
-					if (x.interactionId)
-						v.interactions[x.interactionId] = Math.max(
-							v.interactions[x.interactionId] || 0,
-							x.duration,
-						);
+				for (const x of l.getEntries()) {
+					if (!x.interactionId) continue;
+					if (!v.slowest || x.duration > v.slowest.duration) {
+						v.slowest = {
+							name: x.name,
+							element:
+								x.target?.dataset?.do ||
+								x.target?.name ||
+								x.target?.tagName ||
+								"detached",
+							duration: x.duration,
+							queueMs: x.processingStart - x.startTime,
+							handlerMs: x.processingEnd - x.processingStart,
+							presentationMs: Math.max(
+								0,
+								x.duration - (x.processingEnd - x.startTime),
+							),
+						};
+					}
+					v.interactions[x.interactionId] = Math.max(
+						v.interactions[x.interactionId] || 0,
+						x.duration,
+					);
+				}
 			}).observe({ type: "event", durationThreshold: 16, buffered: true });
 		});
 		await page.goto(app.url);
@@ -91,7 +114,7 @@ try {
 		await page.waitForTimeout(300);
 		assert.equal(await page.innerText("#results mark"), "Expedition 22");
 		const end = await metrics();
-		const { cls, lcp, interactions } = await page.evaluate(
+		const { cls, lcp, interactions, slowest } = await page.evaluate(
 			() => window.metrics,
 		);
 		console.log(
@@ -103,6 +126,7 @@ try {
 					lcp,
 					cls,
 					longestEventMs: Math.max(0, ...Object.values(interactions)),
+					slowest,
 					initialScriptMs: initial.ScriptDuration * 1000,
 					heapBytes: end.JSHeapUsedSize,
 				},

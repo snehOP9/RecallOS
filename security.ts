@@ -14,12 +14,31 @@ import {
 const pass = z.string().min(12).max(128),
 	code = z.string().max(64).default(""),
 	token = z.string().regex(/^[a-f0-9]{64}$/);
+export function emailReady(hosted: boolean, origin: string) {
+	return Boolean(
+		(!hosted && process.env.RECALL_TEST_MAIL === "yes") ||
+			(process.env.RESEND_API_KEY &&
+				process.env.RECALL_FROM &&
+				process.env.RECALL_ORIGIN === origin),
+	);
+}
 export const security = z.discriminatedUnion("action", [
 	z.strictObject({
 		action: z.literal("forgot"),
 		email: z.email().max(254).toLowerCase(),
 	}),
 	z.strictObject({ action: z.literal("verify") }),
+	z.strictObject({ action: z.literal("recoveryKey"), password: pass, code }),
+	z.strictObject({
+		action: z.literal("redeemKey"),
+		email: z.email().max(254).toLowerCase(),
+		ticket: z
+			.string()
+			.trim()
+			.regex(/^[a-f0-9]{48}$/),
+		password: pass,
+		code,
+	}),
 	z.strictObject({ action: z.literal("reset"), token, password: pass, code }),
 	z.strictObject({ action: z.literal("confirmEmail"), token }),
 	z.strictObject({ action: z.literal("security") }),
@@ -50,6 +69,27 @@ export async function account(
 ) {
 	const result = await db.transaction(async (t) => {
 		const s = await session(t, key);
+		if (p.action === "redeemKey") {
+			const [owner] = (
+				await t.query<{ uid: string }>(
+					"select u.id as uid from users u join mail_codes m on m.uid=u.id where u.email=$1 and m.digest=$2 and m.purpose='offlineReset' and m.expires>now() for update of u,m",
+					[p.email, hash(p.ticket)],
+				)
+			).rows;
+			if (!owner)
+				throw new Fault(
+					400,
+					"Check the email and recovery key. The key may be expired or used.",
+				);
+			await checkFactor(t, owner.uid, p.code);
+			await t.query("update users set digest=$1 where id=$2", [
+				passwordHash(p.password),
+				owner.uid,
+			]);
+			await t.query("delete from sessions where uid=$1", [owner.uid]);
+			await t.query("delete from mail_codes where uid=$1", [owner.uid]);
+			return { ok: true };
+		}
 		if (p.action === "reset" || p.action === "confirmEmail") {
 			const [c] = (
 				await t.query<{ uid: string }>(
@@ -69,12 +109,18 @@ export async function account(
 					c.uid,
 				]);
 				await t.query("delete from sessions where uid=$1", [c.uid]);
+				await t.query("delete from mail_codes where uid=$1", [c.uid]);
 			} else
 				await t.query("update users set verified=true where id=$1", [c.uid]);
 			return { ok: true };
 		}
 		if (p.action === "forgot" || p.action === "verify") {
 			if (p.action === "verify" && !s) throw new Fault(401, "Sign in again.");
+			if (!emailReady(hosted, origin))
+				throw new Fault(
+					503,
+					"Email is unavailable. Use a previously saved password recovery key.",
+				);
 			const address = p.action === "forgot" ? p.email : s.email;
 			const purpose = p.action === "forgot" ? "reset" : "confirmEmail";
 			const raw = randomBytes(32).toString("hex");
@@ -98,6 +144,14 @@ export async function account(
 		if (p.action === "security")
 			return {
 				verified: u.verified,
+				mailReady: emailReady(hosted, origin),
+				ticketExpiry:
+					(
+						await t.query<{ expires: Date }>(
+							"select expires from mail_codes where uid=$1 and purpose='offlineReset' and expires>now()",
+							[s.uid],
+						)
+					).rows[0]?.expires || null,
 				enabled: !!u.factor,
 				sessions: (
 					await t.query(
@@ -120,6 +174,17 @@ export async function account(
 			)
 		)
 			throw new Fault(400, "Check your current password.");
+		if (p.action === "recoveryKey") {
+			await checkFactor(t, s.uid, p.code);
+			const ticket = randomBytes(24).toString("hex");
+			const [stored] = (
+				await t.query<{ expires: Date }>(
+					"insert into mail_codes(digest,uid,purpose,expires) values($1,$2,'offlineReset',now()+interval '365 days') on conflict(uid,purpose) do update set digest=excluded.digest,expires=excluded.expires returning expires",
+					[hash(ticket), s.uid],
+				)
+			).rows;
+			return { ticket, ticketExpiry: stored.expires };
+		}
 		let recovery: string | undefined;
 		if (p.action === "password") {
 			await checkFactor(t, s.uid, p.code);

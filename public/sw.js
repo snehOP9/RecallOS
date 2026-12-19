@@ -2,6 +2,9 @@ const shell = [
 	"/",
 	"/app.js",
 	"/work.js",
+	"/planner.js",
+	"/library-tools.js",
+	"/planner.css",
 	"/boot.js",
 	"/style.css",
 	"/studio.css",
@@ -15,7 +18,10 @@ const shell = [
 	"/space-grotesk.woff2",
 ];
 self.addEventListener("install", (e) =>
-	e.waitUntil(caches.open("recall-shell1").then((c) => c.addAll(shell))),
+	e.waitUntil(caches.open("recall-shell2").then((c) => c.addAll(shell))),
+);
+self.addEventListener("activate", (ev) =>
+	ev.waitUntil(caches.delete("recall-shell1")),
 );
 self.addEventListener("fetch", (e) => {
 	const u = new URL(e.request.url);
