@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { security, account } from "./security.ts";
 import { parseFile } from "./parser.ts";
 import { due, shared } from "./extras.ts";
@@ -106,7 +107,7 @@ const request = z.union([
 			.max(2000),
 	}),
 	z.strictObject({ action: z.enum(["login", "signup"]), ...credentials }),
-	z.strictObject({ action: z.enum(["state", "logout"]) }),
+	z.strictObject({ action: z.enum(["state", "revision", "logout"]) }),
 	z.strictObject({ action: z.literal("purge"), email }),
 	z.strictObject({ action: z.literal("switch"), workspace: field(60) }),
 	z.strictObject({ action: z.literal("ingest"), title, text: field(200000) }),
@@ -212,7 +213,16 @@ async function run(
 		if (p.action === "state") return { email: "" };
 		throw new Fault(401, "Sign in again.");
 	}
-	if (expected && expected !== s.space)
+	if (p.action === "revision") {
+		const [space] = (
+			await t.query<{ revision: string }>(
+				"select revision::text from spaces where id=$1",
+				[s.space],
+			)
+		).rows;
+		return { spaceId: s.space, revision: space.revision };
+	}
+	if (expected && expected !== s.space && p.action !== "logout")
 		throw new Fault(
 			409,
 			"Workspace changed in another tab. Reload before continuing.",
@@ -325,7 +335,12 @@ async function run(
 		]);
 	}
 	const read = async () =>
-		(await t.query<Item>("select * from items order by created desc")).rows;
+		(
+			await t.query<Item>(
+				"select id,kind,title,status,created,fingerprint,valid_until,case when kind='trash' and id is distinct from $1::uuid then null else body end as body from items order by created desc",
+				[p.action === "recover" ? p.id : null],
+			)
+		).rows;
 	const all = await read();
 	const rows = all.filter((x) => x.kind !== "trash");
 	const docs = rows.filter((i) => i.kind === "doc");
@@ -382,6 +397,26 @@ async function run(
 			selected.length === p.ids.length,
 			"Refresh suggestions and try again.",
 		);
+		if (!p.accept)
+			await put(
+				"trash",
+				"Dismissed tasks",
+				{
+					members: [],
+					records: selected.map(
+						({ id, title, kind, status, created, body, fingerprint }) => ({
+							id,
+							title,
+							kind,
+							status,
+							created,
+							body,
+							fingerprint,
+						}),
+					),
+				},
+				"removed",
+			);
 		await t.query(
 			p.accept
 				? "update items set status='open' where id=any($1::uuid[])"
@@ -399,12 +434,25 @@ async function run(
 					(x) => x.id,
 				),
 			);
+			ensure(
+				available.size <= 100,
+				"Restoring would exceed 100 sources. Free a slot before restoring.",
+			);
+			const deferred: Item[] = [];
 			for (const x of saved.records) {
+				if (
+					x.kind === "task" &&
+					x.fingerprint?.startsWith("task:") &&
+					!available.has(x.fingerprint.slice(5, 41))
+				)
+					x.fingerprint = null;
 				if (
 					x.kind === "edge" &&
 					!JSON.parse(x.body).every((id: string) => available.has(id))
-				)
+				) {
+					deferred.push(x);
 					continue;
+				}
 				if (
 					x.kind === "chat" &&
 					[
@@ -412,11 +460,14 @@ async function run(
 						x.body.compare,
 						...x.body.hits.map((h: Item) => h.id),
 					].some((id) => id && !available.has(id))
-				)
+				) {
+					deferred.push(x);
 					continue;
+				}
 				if (x.kind === "collection")
-					x.body = JSON.stringify(
-						JSON.parse(x.body).filter((id: string) => available.has(id)),
+					ensure(
+						JSON.parse(x.body).every((id: string) => available.has(id)),
+						"Restore the missing sources before restoring this collection.",
 					);
 				ensure(
 					!x.fingerprint || !rows.some((r) => r.fingerprint === x.fingerprint),
@@ -434,6 +485,18 @@ async function run(
 						x.created,
 						x.fingerprint,
 					],
+				);
+			}
+			if (deferred.length) {
+				ensure(
+					deferred.length < saved.records.length,
+					"Restore the missing sources before restoring these linked items.",
+				);
+				await put(
+					"trash",
+					"Linked items awaiting sources · " + bin!.title,
+					{ records: deferred, members: [] },
+					"removed",
 				);
 			}
 			for (const id of saved.members) {
@@ -519,7 +582,7 @@ async function run(
 		const tasks = text
 			.split(/\n|(?<=[.!?])\s+/)
 			.filter((x) =>
-				/\b(todo|deadline|must|i will|i'll|due (?!to\b)|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(
+				/\b(todo|deadline|must|i will|i'll|due\s+(?!to\b)(?:on\s+)?(?:\d{4}|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(
 					x,
 				),
 			);
@@ -532,7 +595,7 @@ async function run(
 				suggestions.push({
 					kind: "task",
 					title: line.trim().slice(0, 250),
-					body: due(line, text),
+					body: due(line, text, new Date(), prefs.zone),
 					fingerprint: "task:" + id + hash(line),
 				});
 		if (suggestions.length)
@@ -543,6 +606,7 @@ async function run(
 	}
 	if (p.action === "restore") {
 		ensure(!rows.length, "Import into an empty workspace.");
+		const fingerprints = new Set<string>();
 		let count = 0;
 		const refs = new Map(
 				p.items.map((x) => [x.id, crypto.randomUUID() as string]),
@@ -623,6 +687,12 @@ async function run(
 				);
 				const rebuilt = d.chunks.map((c) => piece(c.text, c.page, c.section));
 				ensure(JSON.stringify(rebuilt).length < 5000000);
+				const fingerprint = hash(JSON.stringify(rebuilt.map((c) => c.text)));
+				ensure(
+					!fingerprints.has(fingerprint),
+					"Duplicate source in backup. No changes saved.",
+				);
+				fingerprints.add(fingerprint);
 				title.parse(item.title);
 				await restored(
 					item,
@@ -639,7 +709,7 @@ async function run(
 						rounds: d.rounds,
 					},
 					"indexed",
-					hash(JSON.stringify(rebuilt.map((c) => c.text))),
+					fingerprint,
 				);
 			} else if (p.version) {
 				const status = item.status || "active";
@@ -757,12 +827,18 @@ async function run(
 		const i = rows.find((i) => i.id === p.id);
 		if (!i) throw new Fault(404, "Item unavailable.");
 		if (p.action === "remove") {
+			if (i.kind === "doc")
+				await t.query(
+					"update items set fingerprint=null where kind='task' and status<>'pending' and fingerprint like $1",
+					["task:" + i.id + "%"],
+				);
 			const ids = rows
 				.filter(
 					(r) =>
 						r.id === i.id ||
 						(i.kind === "doc" &&
-							(r.fingerprint?.startsWith("task:" + i.id) ||
+							((r.status === "pending" &&
+								r.fingerprint?.startsWith("task:" + i.id)) ||
 								(r.kind === "chat" &&
 									(r.body.source === i.id ||
 										r.body.compare === i.id ||
@@ -895,7 +971,8 @@ async function run(
 		revision: prefs.revision,
 		zone: prefs.zone,
 		google: connectedGoogle,
-		trash: (p.action === "remove" ||
+		trash: (p.action === "batch" ||
+		p.action === "remove" ||
 		p.action === "recover" ||
 		p.action === "erase"
 			? await read()
@@ -1118,7 +1195,7 @@ export async function handlerFor(
 					.replaceAll(">", "&gt;");
 				await sendText(
 					res,
-					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
+					`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><meta name="description" content="A read-only RecallOS collection. Open the link to view the shared sources."><meta property="og:title" content="Shared collection · RecallOS"><meta property="og:description" content="Open the link to read the selected documents."><meta property="og:image" content="https://recallos-ecru.vercel.app/cover.png"><title>Shared collection · RecallOS</title><link rel="stylesheet" href="/style.css"><main class="shared"><div class="brand"><img src="/mark.svg" width="32" alt="">RecallOS</div><h1>Shared collection</h1><small>Read only</small><article>${safe}</article></main></html>`,
 				);
 			}
 			const token = hosted
@@ -1180,7 +1257,23 @@ export async function handlerFor(
 				if (size > 4300000) throw new Fault(413, "File too large.");
 				parts.push(part);
 			}
-			const input = JSON.parse(Buffer.concat(parts).toString());
+			const payload = Buffer.concat(parts);
+			let input: { action?: unknown } | null;
+			if (req.headers["x-recall-compression"] === "gzip") {
+				try {
+					input = JSON.parse(
+						gunzipSync(payload, {
+							maxOutputLength: 32 * 1024 * 1024,
+						}).toString(),
+					);
+				} catch {
+					throw new Fault(
+						400,
+						"Invalid compressed backup or expanded size above 32 MiB.",
+					);
+				}
+				ensure(input?.action === "restore", "Only backups can be compressed.");
+			} else input = JSON.parse(payload.toString());
 			const secure = security.safeParse(input);
 			if (secure.success) {
 				const key =

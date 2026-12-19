@@ -1,4 +1,5 @@
-﻿import { randomBytes, timingSafeEqual } from "node:crypto";
+import { seal } from "./google-oauth.ts";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { TOTP, Secret } from "otpauth";
 import { z } from "zod";
 import {
@@ -7,6 +8,7 @@ import {
 	passwordHash,
 	Fault,
 	checkFactor,
+	factorKey,
 	type open,
 } from "./db.ts";
 const pass = z.string().min(12).max(128),
@@ -132,6 +134,7 @@ export async function account(
 				[s.uid],
 			);
 		} else {
+			const encryptionKey = factorKey(s.uid);
 			if (!p.secret) return { secret: new Secret({ size: 20 }).base32 };
 			if (
 				new TOTP({ secret: p.secret }).validate({
@@ -143,7 +146,7 @@ export async function account(
 			recovery = randomBytes(16).toString("hex");
 			await t.query(
 				"update users set factor=$1,recovery=$2,last_step=null where id=$3",
-				[p.secret, hash(recovery), s.uid],
+				[seal(p.secret, encryptionKey), hash(recovery), s.uid],
 			);
 		}
 		await t.query("delete from sessions where uid=$1", [s.uid]);

@@ -1,3 +1,5 @@
+import { hkdfSync } from "node:crypto";
+import { unseal } from "./google-oauth.ts";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { readFileSync } from "node:fs";
@@ -27,7 +29,10 @@ export async function open(path: string) {
 				const client = await pool.connect();
 				try {
 					await client.query("begin");
-if(process.env.VERCEL_ENV==="preview")await client.query("set local search_path = recall_audit_preview, pg_catalog");
+					if (process.env.VERCEL_ENV === "preview")
+						await client.query(
+							"set local search_path = recall_audit_preview, pg_catalog",
+						);
 					const t = {
 						query: (sql: string, params?: unknown[]) =>
 							client.query(sql, params),
@@ -140,6 +145,22 @@ export function passwordHash(
 		)
 	);
 }
+export function factorKey(uid: string) {
+	const key = Buffer.from(
+		process.env.RECALL_FACTOR_KEY ||
+			process.env.GOOGLE_TOKEN_ENCRYPTION_KEY ||
+			"",
+		"base64",
+	);
+	if (key.length !== 32)
+		throw new Fault(
+			503,
+			"Authenticator setup requires an encryption key on the server.",
+		);
+	return Buffer.from(
+		hkdfSync("sha256", key, uid, "RecallOS authenticator v1", 32),
+	).toString("base64");
+}
 export async function checkFactor(t: Transaction, uid: string, code: string) {
 	const [u] = (
 		await t.query<{ factor: string; recovery: string; last_step: string }>(
@@ -160,7 +181,9 @@ export async function checkFactor(t: Transaction, uid: string, code: string) {
 	if (
 		Number(u.last_step) >= step ||
 		!/^\d{6}$/.test(code) ||
-		new TOTP({ secret: Secret.fromBase32(u.factor) }).validate({
+		new TOTP({
+			secret: Secret.fromBase32(unseal(u.factor, factorKey(uid))),
+		}).validate({
 			token: code,
 			timestamp,
 			window: 0,

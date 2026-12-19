@@ -1,4 +1,7 @@
-﻿import { test, before, after } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
+import { randomBytes } from "node:crypto";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { serve } from "./server.ts";
@@ -88,6 +91,11 @@ test("FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and re
 		await call("add", { kind, title: kind, body: JSON.stringify([one, two]) });
 	await call("add", { kind: "card", title: "Question", body: "Answer" });
 	await call("ask", { source: one, query: "Alpine station" });
+	await call("ask", { source: two, query: "Send invoice" });
+	const pref = (
+		await call("add", { kind: "memory", title: "Use metric", body: "" })
+	).items[0];
+	await call("update", { id: pref.id, status: "active" });
 	const backup = await call("state");
 	const collection = backup.items.find((x: any) => x.kind === "collection");
 	const link = await call("share", { id: collection.id });
@@ -99,6 +107,16 @@ test("FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and re
 	);
 	assert.equal(
 		(await call("recover", { id: deleted.trash[0].id })).items.length,
+		backup.items.length,
+	);
+	const trashA = (await call("remove", { id: one })).trash[0].id;
+	const trashB = (await call("remove", { id: two })).trash[0].id;
+	const partial = await call("recover", { id: trashA });
+	const links = partial.trash.find((x: any) => x.id !== trashB).id;
+	await call("recover", { id: links }, 400);
+	await call("recover", { id: trashB });
+	assert.equal(
+		(await call("recover", { id: links })).items.length,
 		backup.items.length,
 	);
 	await call("switch", { workspace: "New" });
@@ -114,11 +132,22 @@ test("FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and re
 		zone: backup.zone,
 	});
 	assert.equal(restored.items.length, backup.items.length);
+	assert.equal(
+		restored.items.find((x: any) => x.kind === "memory").status,
+		"pending",
+	);
+	assert.equal(restored.items.filter((x: any) => x.kind === "chat").length, 2);
+	assert.equal(
+		restored.items.find((x: any) => x.kind === "collection").shared,
+		false,
+	);
 	const x = restored.items.find((x: any) => x.title === "Updated");
 	assert.notEqual(x.id, one);
 	assert.equal(x.body.tags[0], "glacier");
 	assert.equal(
-		restored.items.find((x: any) => x.kind === "chat").body.hits[0].id,
+		restored.items.find(
+			(row: any) => row.kind === "chat" && row.body.source === x.id,
+		).body.hits[0].id,
 		x.id,
 	);
 	assert.equal(restored.zone, backup.zone);
@@ -133,11 +162,49 @@ test("AU02 two factor challenge, wrong code, single use emergency code", async (
 	});
 	const a = client();
 	await a.signup();
+	process.env.RECALL_FACTOR_KEY = randomBytes(32).toString("base64");
 	const { password } = a.account;
 	const { secret } = await a.call("factor", { password });
 	const code = new TOTP({ secret: Secret.fromBase32(secret) }).generate();
 	const { recovery } = await a.call("factor", { password, secret, code });
+	assert.notEqual(
+		(await app.db.query<{ factor: string }>("select factor from users")).rows[0]
+			.factor,
+		secret,
+	);
 	await a.call("login", a.account, 401);
+	await a.call("login", { ...a.account, code });
+	await a.call("login", { ...a.account, code }, 401);
 	await a.call("login", { ...a.account, code: recovery });
 	assert.equal((await a.call("security")).enabled, false);
+});
+test("Apply migration twice to populated legacy schema without replacing records", async (t) => {
+	const db = new PGlite({ extensions: { vector } });
+	t.after(() => db.close());
+	await db.exec(
+		readFileSync("schema.sql", "utf8").split("alter table users add column")[0],
+	);
+	await db.exec(
+		"insert into users(email,digest) values('tester@example.org','legacy'); insert into spaces(owner,name) select id,'Diary' from users; insert into items(space,kind,title,body,status) select id,'task','Preserved','{}','open' from spaces;",
+	);
+	const migration = readFileSync("migration.sql", "utf8");
+	await db.exec(migration);
+	const read = async () =>
+		(
+			await db.query<{
+				title: string;
+				verified: boolean;
+				zone: string;
+				draft_key: string;
+			}>(
+				"select title,verified,zone,draft_key from items join spaces on items.space=spaces.id join users on owner=users.id",
+			)
+		).rows;
+	const before = await read();
+	assert.equal(before[0].title, "Preserved");
+	assert.equal(before[0].verified, false);
+	assert.equal(before[0].zone, "UTC");
+	assert.ok(before[0].draft_key);
+	await db.exec(migration);
+	assert.deepEqual(await read(), before);
 });
