@@ -8,6 +8,7 @@ Use Node 26 locally, installed Chrome and npm. Run `npm ci` to prepare the PDF a
 | DATABASE_URL_UNPOOLED | Optional direct connection for the isolated preview setup. |
 | VERCEL_ENV, VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL | Platform settings. Preview must resolve to the preview schema. |
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google web OAuth client. Enable Drive and Calendar. Use the exact callback in DEPLOY. |
+| GOOGLE_REDIRECT_URI | Optional exact match for the current HTTPS origin plus /api/oauth/google/callback. A mismatch disables this flow. Register the correct callback separately for each environment. |
 | GOOGLE_TOKEN_ENCRYPTION_KEY | Base64 encoding of 32 random bytes. Encrypts Google refresh tokens. |
 | RECALL_FACTOR_KEY | Stable base64 encoding of 32 random bytes for authenticator encryption. Without a dedicated key the code derives a separate per-user key from GOOGLE_TOKEN_ENCRYPTION_KEY. Set the final key before enrollment. Changing it requires migrating existing seeds. |
 | RESEND_API_KEY, RECALL_FROM, RECALL_ORIGIN | Transactional email API credential, verified sender and exact deployment origin without trailing slash. All three required for verification and reset delivery. |

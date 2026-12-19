@@ -30,18 +30,18 @@ npm run check
 > recallos@1.0.0 test
 > node --test --test-concurrency=1 *.test.ts
 
-✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3424.0403ms)
-✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (613.9602ms)
-✔ ING concurrent duplicate, version, SSRF, citation and purge history (221.1044ms)
-✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (301.5727ms)
-✔ AUT expired session and RATE authentication cap (855.1793ms)
-✔ AU01 AU03 AU04 FT01 FT02 NV01 NV02 AX01 PF01 PF03 session, delayed save, offline, protected drafts, back and logout (33118.4855ms)
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3849.0055ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (613.3652ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (260.4512ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (374.0291ms)
+✔ AUT expired session and RATE authentication cap (817.2398ms)
+✔ AU01 AU03 AU04 FT01 FT02 NV01 NV02 AX01 PF01 PF03 session, delayed save, offline, protected drafts, back and logout (33997.1034ms)
 Navigation metrics {
   cls: 0,
-  lcp: 1392,
-  ttfb: 4.100000008940697,
-  transfer: 231012,
-  duration: 380.6000000089407
+  lcp: 2144,
+  ttfb: 4.0999999940395355,
+  transfer: 256410,
+  duration: 133
 }
 Width 320 []
 Width 360 []
@@ -58,10 +58,10 @@ Width 1366 []
 Width 1440 []
 Width 1920 []
 Width 720 []
-Layout scale [[0,0,844,4],[1,1,844,7],[10,10,2155,13.200000002980232],[100,35,6174,26.899999991059303],[500,35,6174,17.599999994039536],[1000,35,6174,18.900000005960464],[510,35,11055]]
-✔ RS01 RS02 RS03 UI03 ON03 PF02 synthetic layout and scale (10359.6889ms)
+Layout scale [[0,0,844,5.5],[1,1,844,6.0999999940395355],[10,10,2155,10.900000005960464],[100,35,6174,15.900000005960464],[500,35,6174,19.299999997019768],[1000,35,6174,22.399999991059303],[510,35,11055]]
+✔ RS01 RS02 RS03 UI03 ON03 PF02 synthetic layout and scale (11626.1127ms)
 Signup []
-Navigation ms 460.90000000596046
+Navigation ms 325.20000000298023
 Today dark []
 Today []
 Library []
@@ -72,68 +72,73 @@ Notebook []
 Collections []
 Timeline []
 Constellation []
+Planner []
 Flashcards []
 Memory []
 Settings []
 ▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
-  ✔ E2E-10 reduced motion (6.9382ms)
-  ✔ E2E-02 DOCX CSV filter to passage, XSS (1020.5004ms)
-  ✔ Pinned sources persist, filter and open from Quick Find (605.2832ms)
-  ✔ E2E-04 task confirmation and completion (295.8219ms)
-  ✔ Edit, reopen and filter a completed task (395.5973ms)
-  ✔ Due queue advances after rating a card (230.6454ms)
-  ✔ Dark themes and motion preference survive a reload (311.5024ms)
-  ✔ E2E-06 collection private window and revocation (654.0913ms)
-  ✔ Export and import documents (559.3509ms)
-✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (13818.7429ms)
-✔ ING-1 parser and retrieval preserve page 84 of 100 (1456.6041ms)
-✔ ING-2,6 reject corrupt and disguised PDFs (4.0992ms)
-✔ ING-3 reject 10000-entry ZIP and nested archives (47.2717ms)
-✔ Word heading and inline formatting (5.5547ms)
-✔ CHK-1,2 nested paths, continuous input and token limit (2.8264ms)
-✔ CHK-3 CSV headers repeat (8.0396ms)
-✔ UPL reject binary, path, invalid UTF-8, oversized input (0.8074ms)
-✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (22.1832ms)
-✔ INJ literal source data across 56 document and HTML pairs (17.9648ms)
-✔ Conflicting sources remain visible with separate citations (0.9126ms)
-✔ AI-3 absent topic has no evidence (0.3617ms)
-✔ SSRF pinned lookup, redirect recheck, response cap and deadline (44.253ms)
-✔ Google API flow rejects replay and imports a selected source with scoped consent (3251.3985ms)
-✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.126ms)
-✔ Google token exchange checks granted scope and does not accept a denied permission (38.3514ms)
-✔ OAuth tokens are encrypted with random nonces and authenticated (1.691ms)
-✔ Settings shows saved Google connection separately for each service (6873.9418ms)
-✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3415.3174ms)
-✔ FT07 local deadlines in India, UTC and US daylight saving boundaries (26.785ms)
-✔ AU03 FT03 CP01 CP03 migration, stale writes, broken imports, compressed backups, source cap and public metadata (5125.4965ms)
+  ✔ E2E-10 reduced motion (2.2331ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (1519.0126ms)
+  ✔ Pinned sources persist, filter and open from Quick Find (568.3044ms)
+  ✔ E2E-04 task confirmation and completion (267.9589ms)
+  ✔ Edit, reopen and filter a completed task (374.5004ms)
+  ✔ Due queue advances after rating a card (249.7731ms)
+  ✔ Dark themes and motion preference survive a reload (397.1808ms)
+  ✔ E2E-06 collection private window and revocation (730.3905ms)
+  ✔ Export and import documents (649.6675ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (14830.1158ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (1322.6467ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (5.5042ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (77.1305ms)
+✔ Word heading and inline formatting (10.5338ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (3.9038ms)
+✔ CHK-3 CSV headers repeat (7.937ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.7006ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (22.0459ms)
+✔ INJ literal source data across 56 document and HTML pairs (19.6885ms)
+✔ Conflicting sources remain visible with separate citations (0.9077ms)
+✔ AI-3 absent topic has no evidence (0.3129ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (41.0162ms)
+✔ Google API flow rejects replay and imports a selected source with scoped consent (3358.9229ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.2638ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (39.3885ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.7346ms)
+✔ Settings shows saved Google connection separately for each service (7157.5361ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3702.7157ms)
+✔ FT07 local deadlines in India, UTC and US daylight saving boundaries (29.821ms)
+✔ AU03 FT03 CP01 CP03 migration, stale writes, broken imports, compressed backups, source cap and public metadata (4592.4493ms)
 Input contrast ember 6.016327392099411
 Input contrast glacier 5.704627512728174
-✔ NV02–05 FT04–09 UI01–03 RS01–03 AX01–03 PF02 CP01–02 ON01–02 rendered journeys (12346.147ms)
-✔ Encrypted snapshot survives offline reload, rejects a wrong passphrase and clears on demand (11277.0373ms)
+✔ NV02–05 FT04–09 UI01–03 RS01–03 AX01–03 PF02 CP01–02 ON01–02 rendered journeys (13125.2347ms)
+✔ Encrypted snapshot survives offline reload, rejects a wrong passphrase and clears on demand (11382.0241ms)
 after purge items 0
 after purge users 0
 after purge sessions 0
 after purge spaces 0
-✔ Local disk archive survives server restart and purge removes every row (6279.8773ms)
-✔ Paper overviews join wrapped lines, keep citations and skip bibliography (15.701ms)
-✔ Reader journey with a scanned PDF, image, multi-file upload, comparison and study card (11139.5618ms)
-✔ AU02 migration preserves old accounts, verification, reset, expiry and session invalidation (4202.3214ms)
-✔ FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and reversible deletion (2848.8092ms)
-✔ AU02 two factor challenge, wrong code, single use emergency code (3363.393ms)
-✔ Apply migration twice to populated legacy schema without replacing records (1929.86ms)
-✔ TSK-1 Friday relative to dated note (33.2077ms)
-✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (3570.8593ms)
-✔ Large workspaces stream complete Unicode text across response boundaries (4318.8796ms)
-✔ Source notes and scores are scoped, idempotent, restorable and private when shared (3046.7879ms)
-✔ Study Studio, notes, passage navigation, history, decision search and version changes (17715.649ms)
-ℹ tests 51
+✔ Local disk archive survives server restart and purge removes every row (6501.3805ms)
+✔ Provider configuration stays bound to the deployment origin (2.9757ms)
+✔ Recovery key rotation, hashed storage, expiration, second factor and single use (4163.8398ms)
+✔ Reader bookmarks stay private, scoped and recoverable through backups (2604.5699ms)
+✔ Plan a week, export calendar, focus, resume reading and recover without email (11568.3414ms)
+✔ Paper overviews join wrapped lines, keep citations and skip bibliography (11.6379ms)
+✔ Reader journey with a scanned PDF, image, multi-file upload, comparison and study card (10296.5432ms)
+✔ AU02 migration preserves old accounts, verification, reset, expiry and session invalidation (3515.144ms)
+✔ FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and reversible deletion (2544.5916ms)
+✔ AU02 two factor challenge, wrong code, single use emergency code (2792.3291ms)
+✔ Apply migration twice to populated legacy schema without replacing records (1849.6564ms)
+✔ TSK-1 Friday relative to dated note (26.7491ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2883.6308ms)
+✔ Large workspaces stream complete Unicode text across response boundaries (3479.8657ms)
+✔ Source notes and scores are scoped, idempotent, restorable and private when shared (2737.7229ms)
+✔ Study Studio, notes, passage navigation, history, decision search and version changes (17692.1752ms)
+ℹ tests 55
 ℹ suites 0
-ℹ pass 51
+ℹ pass 55
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 179460.9524
-Checked 37 files in 51ms. No fixes applied.
+ℹ duration_ms 199754.7707
+Checked 41 files in 59ms. No fixes applied.
 
 Exit 0
