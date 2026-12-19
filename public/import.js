@@ -1,5 +1,4 @@
 "use strict";
-// PDFs and images are decoded in this browser. Only page text is submitted.
 window.prepareSource = async (file, forceScan, progress, signal) => {
 	const title = file.name,
 		ext = title.split(".").pop().toLowerCase(),

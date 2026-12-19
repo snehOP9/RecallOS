@@ -273,7 +273,6 @@ try {
 	await shot("Import-and-export");
 	await click('[data-do=switchTo]:has-text("Alpine Journal")');
 	await at(".workspace:has-text('Alpine')").waitFor();
-	// Simulate third-party list results strictly in this demo browser.
 	await p.route("**/api", async (route) => {
 		const req = route.request().postDataJSON();
 		if (req.action === "state") {
