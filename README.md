@@ -43,4 +43,4 @@ The [audit remediation branch](https://github.com/snehOP9/RecallOS/tree/audit/re
 
 The branch passed 55 automated tests and browser checks in Chrome, Firefox and WebKit. The [audit report](https://github.com/snehOP9/RecallOS/blob/audit/remediation/docs/QA_REPORT.md) records the test results and outstanding checks. Hosted email delivery, live Google OAuth and external social preview verification remain open. Ask uses cited text retrieval and does not currently connect to Gemini.
 
-A protected [Vercel preview](https://recallos-2xdr9dkyo-snehs-projects-d7f0f403.vercel.app) is available to authorized Vercel users. A walkthrough and screenshots generated from fictional data are stored locally in `D:\\RecallOS\\Screenshots\\Features`.
+A protected [Vercel preview](https://recallos-2xdr9dkyo-snehs-projects-d7f0f403.vercel.app) is available to authorized Vercel users. A walkthrough and screenshots generated from fictional data are stored locally in `D:\RecallOS\Screenshots\Features`.
