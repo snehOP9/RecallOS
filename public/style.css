@@ -742,8 +742,8 @@ form[data-action="ask"] {
 	height: 35px;
 }
 .box .task .glyph,
-.box .task .danger,
-.box .task [data-do="edit"] {
+.box .task:not(:has([name="review"])) .danger,
+.box .task:not(:has([name="review"])) [data-do="edit"] {
 	display: none;
 }
 .box .task .grow {
@@ -866,6 +866,7 @@ mark {
 }
 [data-action="purge"] button.primary {
 	background: #ff929d;
+	color: #250b14;
 }
 .shared {
 	max-width: 820px;
@@ -1690,5 +1691,68 @@ input[aria-invalid="true"] {
 	}
 	body .mobile button svg {
 		flex-shrink: 0;
+	}
+}
+:is(.rail, .mobile, .palette, .stats) button:not(.flat, .primary, .link) {
+	border-color: transparent;
+}
+.subnav.flex {
+	gap: 4px;
+	margin-bottom: 16px;
+}
+.subnav button svg {
+	display: none;
+}
+.subnav button {
+	font-size: 0.875rem;
+	padding: 6px 10px;
+}
+.guide strong {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 100%;
+}
+@media (max-width: 970px) {
+	.content {
+		padding-bottom: calc(var(--nav-height, 80px) + 32px);
+	}
+	html {
+		scroll-padding-bottom: calc(var(--nav-height, 80px) + 16px);
+	}
+	.notice:not(:empty) {
+		bottom: calc(var(--nav-height, 80px) + 8px);
+	}
+	.subnav button {
+		font-size: 0.8125rem;
+		padding-inline: 7px;
+	}
+}
+.filters .filterToggle {
+	display: none;
+}
+@media (max-width: 730px) {
+	.flex.filters:has(#filter) {
+		gap: 6px 12px;
+		padding: 12px;
+	}
+	.filters .filterToggle {
+		display: inline-flex;
+	}
+	.filters:not(.expanded):has(#filter) > label:not(.grow) {
+		display: none;
+	}
+	.filters:not(.expanded):has(#filter) > [data-do="clearFilters"] {
+		background: transparent;
+		border: 0;
+		font-size: 13px;
+	}
+	.flex.filters:has(#filter) > label.grow {
+		flex-basis: 100%;
+	}
+	.guide [data-do="create"] {
+		background: transparent;
+		color: var(--accent);
+		border: 0;
 	}
 }

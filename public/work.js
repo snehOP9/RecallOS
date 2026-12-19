@@ -22,6 +22,8 @@ function clearViews(explicit = false) {
 	page = "Today";
 	taskFilter = "all";
 	lastFilter = "";
+	recentQueries.clear();
+	positions.clear();
 	studio.reset();
 	document.body.classList.remove("focus");
 	modal.replaceChildren();
@@ -29,11 +31,25 @@ function clearViews(explicit = false) {
 	history.replaceState(null, "", "/");
 	render();
 }
-let pendingSync = false;
+let pendingSync = false,
+	checking = false;
+const recentQueries = new Set();
 async function syncTab() {
 	if (!state.email || !navigator.onLine) return;
+	if (checking) {
+		pendingSync = true;
+		return;
+	}
+	checking = true;
 	const before = state;
 	try {
+		const meta = await api("revision");
+		if (state !== before) return;
+		if (meta.spaceId !== before.spaceId) {
+			clearViews();
+			return;
+		}
+		if (meta.revision === before.revision) return;
 		const next = await api("state");
 		if (state !== before) return;
 		if (!next.email || next.spaceId !== state.spaceId) {
@@ -57,6 +73,12 @@ async function syncTab() {
 		}
 	} catch (err) {
 		if (state.email) problem(err.message);
+	} finally {
+		checking = false;
+		if (pendingSync && !modal.open && !busy && !$("form[data-dirty]")) {
+			pendingSync = false;
+			syncTab();
+		}
 	}
 }
 function receive(type) {
@@ -85,6 +107,11 @@ for (const type of ["online", "offline"])
 			? "Back online. Retry any failed saves."
 			: "Offline. Keep editing and reconnect to save.";
 	});
+function localDate(timestamp) {
+	return new Intl.DateTimeFormat("sv-SE", {
+		timeZone: state.zone || "UTC",
+	}).format(new Date(timestamp));
+}
 function day(offset = 0) {
 	return new Date(
 		Date.parse(
@@ -97,22 +124,22 @@ function day(offset = 0) {
 		.toISOString()
 		.slice(0, 10);
 }
+const positions = new Map();
 function snapshot() {
 	if (!state.email) return;
-	history.replaceState(
-		{
-			...history.state,
-			y: scrollY,
-			taskFilter,
-			limit,
-			fields: [...document.querySelectorAll(".filters [id]")].map((n) => [
-				n.id,
-				n.value,
-				n.checked,
-			]),
-		},
-		"",
-	);
+	const key = history.state?.key || crypto.randomUUID();
+	positions.set(key, {
+		y: scrollY,
+		expanded: !!$(".filters.expanded"),
+		limit,
+		taskFilter,
+		fields: [...document.querySelectorAll(".filters [id]")].map((n) => [
+			n.id,
+			n.value,
+			n.checked,
+		]),
+	});
+	history.replaceState({ ...history.state, key, space: state.spaceId }, "");
 }
 function route(replace = false) {
 	if (!state.email || popping) return;
@@ -125,7 +152,8 @@ function route(replace = false) {
 function restorePosition() {
 	const h = history.state;
 	if (!h || h.space !== state.spaceId) return;
-	for (const [id, val, on] of h.fields || []) {
+	const saved = positions.get(h.key) || {};
+	for (const [id, val, on] of saved.fields || []) {
 		const n = document.getElementById(id);
 		if (n) {
 			n.value = val;
@@ -133,7 +161,12 @@ function restorePosition() {
 			n.dispatchEvent(new Event("input", { bubbles: true }));
 		}
 	}
-	window.scrollTo(0, h.y || 0);
+	if (
+		saved.expanded &&
+		$(".filterToggle")?.getAttribute("aria-expanded") === "false"
+	)
+		$(".filterToggle").click();
+	window.scrollTo(0, saved.y || 0);
 }
 window.addEventListener("popstate", () => {
 	if (!state.email) return;
@@ -142,8 +175,9 @@ window.addEventListener("popstate", () => {
 	page = menu.includes(location.hash.slice(1))
 		? location.hash.slice(1)
 		: "Today";
-	taskFilter = h?.taskFilter || "all";
-	limit = h?.limit || 35;
+	const saved = positions.get(h?.key);
+	taskFilter = saved?.taskFilter || "all";
+	limit = saved?.limit || 35;
 	render();
 	restorePosition();
 	if (h?.doc && find(h.doc)) studio.read(find(h.doc), h.ordinal);
@@ -159,7 +193,12 @@ function rememberReader(doc, i) {
 	);
 }
 function draftName(f) {
-	return f?.elements.text ? "note" : f?.elements.query ? "ask" : "";
+	if (f?.dataset?.revision) return "revision:" + f.dataset.revision;
+	return f?.elements.text
+		? "note"
+		: f?.elements.query && f.elements.query.type !== "hidden"
+			? "ask"
+			: "";
 }
 const draftID = (name) => "draft:" + state.spaceId + ":" + name;
 async function cipher(secret) {
@@ -194,14 +233,15 @@ async function unseal(value, secret) {
 	);
 }
 async function recoverDraft() {
-	const f = $("dialog[open] form") || $("form[data-action=ask]"),
+	const f = modal.open ? $("dialog[open] form") : $("form[data-action=ask]"),
 		name = draftName(f);
-	if (!name || !state.draftKey) return;
+	if (!name || !state.draftKey || f.querySelector(".savedState")) return;
 	const id = draftID(name);
 	f.insertAdjacentHTML(
 		"beforeend",
 		'<small role="status" class="savedState"></small>' +
-			button("discard", "Discard draft", "flat"),
+			button("discard", "Discard draft", "flat") +
+			button("copyDraft", "Copy draft", "flat"),
 	);
 	const value = sessionStorage.getItem(id);
 	if (!value) return;
@@ -209,7 +249,8 @@ async function recoverDraft() {
 		const data = await unseal(value, state.draftKey);
 		if (!f.isConnected || f.dataset.dirty) return;
 		for (const [key, v] of Object.entries(data))
-			if (f.elements[key] && !f.elements[key].value) f.elements[key].value = v;
+			if (f.elements[key] && (!f.elements[key].value || f.dataset.revision))
+				f.elements[key].value = v;
 		f.querySelector(".savedState").textContent = "Recovered unsaved draft";
 		f.dataset.dirty = "1";
 	} catch {
@@ -286,7 +327,7 @@ function settings() {
 			.map((z) => `<option>${z}</option>`)
 			.join("")}</datalist>`,
 		"Save time zone",
-	)}${button("remind", "Toggle daily review reminder")}${button("offlineClear", "Clear offline documents")}</section><section><h2>Trash</h2><p>Kept until permanently removed. Shared links stay revoked.</p>${(state.trash || []).map((x) => `<p>${e(x.title)} ${button("recover", "Restore", "", x.id)} ${button("erase", "Delete permanently", "danger", x.id)}</p>`).join("") || empty("Trash is empty.")}</section>`;
+	)}${button("remind", "Toggle daily review reminder")}${button("offlineClear", "Clear offline documents")}</section><section><h2>Trash</h2><p>Shared links stay revoked. Restore sources before linked items. Unavailable links stay in Trash.</p>${(state.trash || []).map((x) => `<p>${e(x.title)} ${button("recover", "Restore", "", x.id, "Restore " + x.title)} ${button("erase", "Delete permanently", "danger", x.id, "Delete permanently " + x.title)}</p>`).join("") || empty("Trash is empty.")}</section>`;
 }
 function credentialsFields() {
 	return (
@@ -436,7 +477,11 @@ function workAction(action, id, target) {
 		}
 		case "revision": {
 			const x = find(id);
-			source("note");
+			if (list("doc").length >= 100) {
+				source();
+				break;
+			}
+			source("note", id);
 			$("dialog [name=title]").value = x.title;
 			$("dialog [name=text]").value =
 				x.body.originalText || x.body.chunks.map((c) => c.text).join("\n");
@@ -464,6 +509,15 @@ function workAction(action, id, target) {
 			target.textContent = "Copies cleared";
 			break;
 		case "offlineOpen":
+			if (!Object.keys(localStorage).some((k) => k.startsWith("snapshot:"))) {
+				show(
+					"Offline copies",
+					empty(
+						"No saved copies. In Library, choose Edit source and save an encrypted copy.",
+					),
+				);
+				break;
+			}
 			show(
 				"Offline copies",
 				form(
@@ -477,11 +531,19 @@ function workAction(action, id, target) {
 				),
 			);
 			break;
+		case "snooze":
+			localStorage.lastReminder = day();
+			$(".notice").textContent = "";
+			break;
 		case "remind":
 			localStorage.remind = localStorage.remind === "yes" ? "no" : "yes";
 			target.textContent = "Daily in-app reminder · " + localStorage.remind;
 			break;
 		case "members":
+			if (!list("doc").length) {
+				problem("Restore or add a source first.");
+				break;
+			}
 			createDialog("collection");
 			{
 				const f = $("dialog form");
@@ -498,7 +560,7 @@ function workAction(action, id, target) {
 				...document.querySelectorAll(".task [name=review]:checked"),
 			].map((n) => n.value);
 			if (!ids.length) return problem("Select pending tasks first.") || true;
-			if (id === "yes" || confirm("Dismiss these suggestions permanently?"))
+			if (id === "yes" || confirm("Move these suggestions to Trash?"))
 				run("batch", { ids, accept: id === "yes" });
 			break;
 		}
@@ -508,6 +570,23 @@ function workAction(action, id, target) {
 				text: "Our team chose a northern route through the valley. The expedition leaves Alpine Station on Tuesday at nine. Night photography requires a tripod. The field crew will measure the glacier in late summer.",
 			});
 			break;
+		case "insertTemplate": {
+			const text = target.form.elements.text;
+			const template = {
+				Research:
+					"Research question\n\nEvidence\n\nLimitations\n\nNext experiment",
+				Meeting: "Attendees\n\nAgenda\n\nDecisions\n\nNext steps",
+				Reading: "Source\n\nKey idea\n\nQuote\n\nQuestions",
+			}[id];
+			if (text.value.length + template.length + 2 > text.maxLength) {
+				problem("Leave more room to insert a template.");
+				break;
+			}
+			text.value += (text.value ? "\n\n" : "") + template;
+			text.dispatchEvent(new Event("input", { bubbles: true }));
+			text.focus();
+			break;
+		}
 		case "template":
 			source("note");
 			break;
@@ -519,15 +598,48 @@ function workAction(action, id, target) {
 			navigate("Today");
 			$("#inbox")?.scrollIntoView();
 			break;
+		case "section":
+			navigate("Settings");
+			document
+				.querySelectorAll(".settings section")
+				[Number(id)]?.scrollIntoView({ block: "center" });
+			break;
+		case "dueQueue":
+			navigate("Flashcards");
+			$("#reviewOnly")?.click();
+			break;
+		case "historyStudy":
+			navigate("Studio");
+			$(".scoreSummary")?.scrollIntoView({ block: "center" });
+			break;
+		case "recent":
+			navigate("Library");
+			$("#filter").value = id;
+			$("#filter").dispatchEvent(new Event("input", { bubbles: true }));
+			break;
+		case "copyDraft": {
+			const f = target.closest("form");
+			navigator.clipboard
+				?.writeText(f.elements.text?.value || f.elements.query?.value || "")
+				.then(() => (target.textContent = "Copied"))
+				.catch(() => problem("Select the text and press Ctrl or Cmd + C."));
+			break;
+		}
 		case "profile":
 			show(
 				"Profile",
-				`<div class="palette">${go("Settings")}${go("Memory")}${button("security", "Account security")}${button("help", "Keyboard shortcuts")}${button("logout", "Sign out")}</div>`,
+				`<div class="palette">${go("Settings")}${button("section", "Workspace management", "", "2")}${go("Memory")}${button("section", "Connected services", "", "0")}${button("section", "Appearance", "", "4")}${button("section", "Export and import", "", "6")}${button("security", "Account security")}${button("help", "Keyboard shortcuts")}${button("logout", "Sign out")}</div>`,
 			);
 			break;
 		case "switchTo":
 			run("switch", { workspace: id });
 			break;
+		case "toggleFilters": {
+			const on = target.closest(".filters").classList.toggle("expanded");
+			target.setAttribute("aria-expanded", String(on));
+			target.textContent = on ? "Hide filters" : "Filters and sort";
+			break;
+		}
 		case "clearFilters":
 			navigate("Library");
 			break;
@@ -541,10 +653,15 @@ function workAction(action, id, target) {
 		case "moreRows":
 			limit += 35;
 			{
-				const y = scrollY;
+				const y = scrollY,
+					checked = [...document.querySelectorAll("[name=review]:checked")].map(
+						(b) => b.value,
+					);
 				snapshot();
 				render();
 				restorePosition();
+				for (const n of document.querySelectorAll("[name=review]"))
+					n.checked = checked.includes(n.value);
 				window.scrollTo(0, y);
 			}
 			break;
@@ -555,6 +672,7 @@ function workAction(action, id, target) {
 }
 async function offlineForm(action, data) {
 	try {
+		const generation = epoch;
 		const id = action === "unlock" ? data.id : "snapshot:" + data.id;
 		const key = await crypto.subtle.importKey(
 			"raw",
@@ -579,6 +697,7 @@ async function offlineForm(action, data) {
 		);
 		if (action === "unlock") {
 			const x = await unseal(localStorage.getItem(id), secret);
+			if (generation !== epoch || !modal.open) return;
 			show(
 				x.title,
 				"<p>Offline snapshot · read only</p>" +
@@ -586,10 +705,12 @@ async function offlineForm(action, data) {
 			);
 		} else {
 			const x = find(data.id);
-			localStorage.setItem(
-				id,
-				await seal({ title: x.title, body: { chunks: x.body.chunks } }, secret),
+			const snapshot = await seal(
+				{ title: x.title, body: { chunks: x.body.chunks } },
+				secret,
 			);
+			if (generation !== epoch || !modal.open) return;
+			localStorage.setItem(id, snapshot);
 			show(
 				"Saved",
 				empty(
@@ -603,7 +724,47 @@ async function offlineForm(action, data) {
 		);
 	}
 }
+const measureNav = new ResizeObserver(([entry]) => {
+	if (entry.target.isConnected)
+		document.documentElement.style.setProperty(
+			"--nav-height",
+			entry.target.getBoundingClientRect().height + "px",
+		);
+});
 function setupWork() {
+	measureNav.disconnect();
+	if ($(".mobile")) measureNav.observe($(".mobile"));
+	if ($("#taskQuery"))
+		$("#taskQuery").oninput = (event) => {
+			const selected = new Set(
+				[...document.querySelectorAll("[name=review]:checked")].map(
+					(n) => n.value,
+				),
+			);
+			$("#taskRows").innerHTML = taskRows(event.target.value);
+			for (const n of document.querySelectorAll("[name=review]"))
+				n.checked = selected.has(n.value);
+		};
+	if ($("#reviewOnly"))
+		$("#reviewOnly").onchange = () => {
+			const due = $("#reviewOnly").checked;
+			$("#managedCards").innerHTML = rows(
+				list("card").filter((x) => !due || dueCard(x)),
+				due ? "No cards due." : "Create a card to begin reviewing.",
+			);
+		};
+	if ($(".workspace")) $(".workspace").title = state.workspace;
+	if (page === "Library" && $("#filter"))
+		$("#filter").onchange = () => {
+			const q = $("#filter").value.trim();
+			if (q) {
+				recentQueries.delete(q);
+				recentQueries.add(q);
+				if (recentQueries.size > 5)
+					recentQueries.delete(recentQueries.values().next().value);
+			}
+		};
+
 	recoverDraft();
 	if (!state.email) return;
 	if ($("#filter")) $("#filter").placeholder = "Search sources, tags and notes";
@@ -623,16 +784,17 @@ function setupWork() {
 	if ($("#spaces"))
 		$("#spaces").oninput = (evt) => {
 			for (const b of document.querySelectorAll("[data-do=switchTo]"))
-				b.hidden = !b.textContent
-					.toLowerCase()
-					.includes(evt.target.value.toLowerCase());
+				b.hidden = !near(b.dataset.id, evt.target.value);
 		};
 	if (
 		localStorage.remind === "yes" &&
 		localStorage.lastReminder !== day() &&
 		list("card").some(dueCard)
 	) {
-		$(".notice").textContent = "Your cards are ready for review.";
+		$(".notice").innerHTML =
+			"Cards ready for review " +
+			button("dueQueue", "Review") +
+			button("snooze", "Tomorrow");
 		localStorage.lastReminder = day();
 	}
 }
@@ -640,6 +802,16 @@ function moreRows(n) {
 	return n > limit
 		? button("moreRows", "Show more · " + (n - limit) + " remaining")
 		: "";
+}
+function taskRows(input) {
+	const q = input.trim().toLowerCase();
+	return rows(
+		list("task")
+			.filter(taskMatches)
+			.filter((t) => t.title.toLowerCase().includes(q))
+			.sort(byDate),
+		q ? "No matching tasks. Try a different search." : "No tasks here.",
+	);
 }
 function taskMatches(t) {
 	return (
@@ -649,6 +821,18 @@ function taskMatches(t) {
 			t.body &&
 			((taskFilter === "overdue" && t.body < day()) ||
 				(taskFilter === "today" && t.body === day())))
+	);
+}
+function near(name, q) {
+	const a = name.toLowerCase(),
+		b = q.toLowerCase().trim();
+	if (a.includes(b)) return true;
+	if (Math.abs(a.length - b.length) > 1) return false;
+	let i = 0;
+	while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+	return (
+		a.slice(i + Number(a.length >= b.length)) ===
+		b.slice(i + Number(b.length >= a.length))
 	);
 }
 function spaces() {
@@ -668,7 +852,7 @@ function navRail() {
 	);
 }
 function bootExtras() {
-	if ("serviceWorker" in navigator && location.protocol === "https:")
+	if ("serviceWorker" in navigator && window.isSecureContext)
 		navigator.serviceWorker.register("/sw.js").catch(() => {
 			$(".notice").textContent = "Offline startup unavailable.";
 		});
@@ -714,3 +898,55 @@ document.addEventListener(
 document.addEventListener("input", (ev) =>
 	ev.target.removeAttribute("aria-invalid"),
 );
+function childNav() {
+	const library = [
+			"Library",
+			"Notebook",
+			"Collections",
+			"Timeline",
+			"Constellation",
+		],
+		study = ["Studio", "Flashcards"];
+	const family = library.includes(page)
+		? library
+		: study.includes(page)
+			? study
+			: [];
+	if (!family.length) return "";
+	return (
+		'<nav class="subnav flex" aria-label="Section">' +
+		family
+			.map((k) =>
+				jump(
+					k,
+					{
+						Library: "All sources",
+						Constellation: "Connections",
+						Studio: "Study Studio",
+					}[k] || k,
+					page === k ? "selected" : "flat",
+				),
+			)
+			.join("") +
+		(family === study
+			? button("dueQueue", "Review queue", "flat") +
+				button("historyStudy", "Practice history", "flat")
+			: "") +
+		"</nav>"
+	);
+}
+async function requestBody(data) {
+	const text = JSON.stringify(data);
+	if (data.action !== "restore" || new Blob([text]).size <= 4299000)
+		return { body: text };
+	if (!window.CompressionStream)
+		throw Error("Large imports require browser compression support.");
+	const body = await new Response(
+		new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")),
+	).blob();
+	if (body.size > 4299000)
+		throw Error(
+			"Backup exceeds 4.29 MB even after compression. No changes made.",
+		);
+	return { body, compressed: true };
+}

@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdir, writeFile, rename, access } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const dir = "Screenshots";
+const dir = "Screenshots/Remediation";
 await mkdir(dir, { recursive: true });
 const app = await serve(0, "memory://");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -168,7 +168,7 @@ try {
 	await click(".row .link");
 	await shot("Source-reader");
 	await close();
-	await go("Search");
+	await p.keyboard.press("/");
 	await at("#filter").fill("ridge");
 	await shot("Search");
 	await go("Ask");
@@ -182,6 +182,7 @@ try {
 	await close();
 	await p.getByText("Retrieval inspector", { exact: true }).click();
 	await shot("Retrieval-inspector");
+	await go("Studio");await shot("Studio");await go("Notebook");await shot("Notebook");
 	await go("Timeline");
 	await shot("Timeline");
 	await go("Constellation");
@@ -218,6 +219,7 @@ try {
 	await close();
 	await act("share");
 	const link = await at("dialog input").inputValue();
+	await at("dialog input").evaluate(n=>n.value="Private demo link hidden");
 	await shot("Share-link");
 	await close();
 	await p.goto(link);
@@ -252,8 +254,7 @@ try {
 	await at(".workspace:has-text('Import')").waitFor();
 	await go("Settings");
 	await shot("Import-and-export");
-	await at("[name=workspace]").fill("Alpine Journal · DEMO");
-	await click("[data-action=switch] button");
+	await click('[data-do=switchTo]:has-text("Alpine Journal")');
 	await at(".workspace:has-text('Alpine')").waitFor();
 	// Simulate third-party list results strictly in this demo browser.
 	await p.route("**/api", async (route) => {
@@ -317,7 +318,7 @@ try {
 	for (const k of [
 		"Library",
 		"Search",
-		"Ask",
+		"Ask", "Studio", "Notebook",
 		"Timeline",
 		"Constellation",
 		"Tasks",
@@ -326,8 +327,9 @@ try {
 		"Memory",
 		"Settings",
 	]) {
-		await click(".mobile [data-go=More]");
-		await click(".palette [data-go=" + k + "]");
+		if(["Library","Ask","Studio"].includes(k))await click(".mobile [data-go="+k+"]");
+else if(k==="Search")await at("#filter").fill("ridge");
+else {await click(".mobile [data-go=More]");await click(".palette [data-go=" + k + "]");}
 		await shot("Mobile-" + k);
 	}
 	await act("logout");

@@ -59,9 +59,20 @@ const setTheme = () => {
 		localStorage.motion === "off",
 	);
 	for (const el of document.querySelectorAll(".themeName"))
-		el.textContent = glacier() ? "Glacier" : "Ember";
-	for (const el of document.querySelectorAll("[data-do=theme]"))
+		el.textContent =
+			{ light: "Light", system: "System", glacier: "Glacier" }[
+				localStorage.theme
+			] || "Ember";
+	if ($("#paletteChoice"))
+		$("#paletteChoice").value = localStorage.theme || "ember";
+	for (const el of document.querySelectorAll("[data-do=theme]")) {
 		el.title = "Switch to " + (glacier() ? "Ember" : "Glacier");
+		if (el.querySelector(".themeName"))
+			el.setAttribute(
+				"aria-label",
+				el.querySelector(".themeName").textContent + " · Toggle theme",
+			);
+	}
 	window.drawLandscape();
 };
 const e = (x) =>
@@ -122,6 +133,7 @@ const ids = (x) => {
 };
 const date = (x) =>
 	new Date(x).toLocaleDateString(undefined, {
+		timeZone: state.zone || "UTC",
 		day: "numeric",
 		month: "short",
 		year: "numeric",
@@ -132,7 +144,7 @@ function auth() {
 	return `<main id="main" class="entry"><aside>${art}${brand}<h2>Your knowledge.<br><em>Connected.</em></h2><div class="signature"><span>01</span> &nbsp; / &nbsp; Alpine dusk</div></aside>
  <div class="corner">${theme}</div><div class="auth"><div class="eyebrow">Personal archive</div><h1>${signup ? "Start your archive" : "Welcome back"}</h1><p class="muted">${signup ? "Keep your notes and documents together. Ask questions and follow answers back to the page." : "Sign in to open your workspace."}</p>
  ${form(signup ? "signup" : "login", field("email", "Email", "email", 254).replace("required", "required autocomplete=username") + `<label>Password${signup ? " · 12+ characters" : ""}<input type="password" autocomplete="${signup ? "new" : "current"}-password" name="password" required minlength="12" maxlength="128"></label><small class="requirements" role="status">12–128 characters</small>${signup ? "" : `<label>Authenticator or recovery code if enabled<input name="code" autocomplete="one-time-code"></label>`}<label class="check"><input type="checkbox" name="remember"> Remember me for 30 days</label>`, action)}${button("passwordEye", "Show password", "flat")}
- <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}${button("forgot", "Forgot password?", "flat")}${button("offlineOpen", "Offline copies", "flat")}</div><div class="alert" role="alert"></div></div></main>`;
+ <div class="flex"><small>${signup ? "Already have an account?" : "New to RecallOS?"}</small>${button("auth", signup ? "Sign in" : "Create account", "flat")}${button("forgot", "Forgot password?", "flat")}${button("offlineOpen", "Offline copies", "flat")}</div><div class="alert" role="alert"></div><small>Verify your email in Settings to enable recovery. Email delivery requires a configured provider.</small></div></main>`;
 }
 function row(x) {
 	const { id, title, status, kind, body } = x;
@@ -162,10 +174,10 @@ function row(x) {
 	}[kind];
 	return `<div class="row ${kind} ${status === "done" ? "complete" : ""}"><span class="glyph">${icon(symbol)}</span><div class="grow">${["doc", "chat"].includes(kind) ? button("open", e(title.length > 75 ? title.slice(0, 45) + "…" + title.slice(-18) : title), "link", id, title) : `<strong>${e(title)}</strong>`}<small>${date(x.created)} · ${kind === "card" ? (dueCard(x) ? "Ready for review" : "Next review " + e(status)) : e(status)}${kind === "doc" ? " · v" + e(body.version) + (body.ocr ? " · OCR" : "") : ""}</small>${content ? `<div class="flex muted">${content}</div>` : ""}</div>
  ${kind === "doc" ? button("pin", icon("pin"), "flat " + (body.pinned ? "pinned" : ""), id, (body.pinned ? "Unpin " : "Pin ") + title) : ""}
-${kind === "doc" ? button("organize", icon("edit"), "flat", id, "Edit source " + title) : kind === "collection" ? button("members", "Edit members", "", id) : kind === "task" && status === "pending" ? `<label><input type="checkbox" name="review" value="${id}"> Select</label>${x.origin && find(x.origin) ? button("open", "Source", "", x.origin) : ""}` : ""}${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task") : ""}
+${kind === "doc" ? button("organize", icon("edit"), "flat", id, "Edit source " + title) : kind === "collection" ? button("members", "Edit members", "", id) : kind === "task" && status === "pending" ? `<label><input type="checkbox" name="review" value="${id}"> Select</label>${x.origin && find(x.origin) ? button("open", "Source", "", x.origin) : ""}` : ""}${kind === "task" ? button("edit", icon("edit"), "flat", id, "Edit task " + title) : ""}
 ${kind === "card" ? `<details><summary>Preview</summary><p>${e(body)}</p></details>` : ""}
  ${status === "pending" ? update(kind === "task" ? "open" : "active", kind === "task" ? "Confirm" : "Approve") : kind === "task" && status === "open" ? update("done", "Mark done") : kind === "task" ? update("open", "Reopen") : kind === "memory" ? update("pending", "Pause") : ""}
- ${kind === "collection" ? (x.shared ? button("revoke", "Revoke link", "", id) : button("share", "Share", "", id)) : ""}
+ ${kind === "collection" ? (x.shared ? button("revoke", "Revoke link", "", id, "Revoke link for " + title) : button("share", "Share", "", id)) : ""}
  ${button("remove", icon("bin"), "flat danger", id, (kind === "task" && status === "pending" ? "Dismiss " : "Delete ") + title)}</div>`;
 }
 const rows = (xs, t) =>
@@ -262,7 +274,7 @@ function graph() {
 function sources() {
 	const query = $("#filter")?.value.toLowerCase().trim() || "";
 	const type = $("#format")?.value;
-	const since = $("#since")?.valueAsNumber;
+	const since = $("#since")?.value;
 	const matches = list("doc")
 		.filter(
 			(x) =>
@@ -272,7 +284,7 @@ function sources() {
 		.filter(
 			(x) =>
 				(!type || x.title.toLowerCase().endsWith("." + type)) &&
-				(!since || new Date(x.created).getTime() >= since) &&
+				(!since || localDate(x.created) >= since) &&
 				([
 					x.title,
 					...(x.body.tags || []),
@@ -339,7 +351,13 @@ const byDate = (a, b) => (a.body || "9999").localeCompare(b.body || "9999");
 const jump = (k, label, cls = "flat") =>
 	`<button class="${cls}" data-go="${k}">${label}${icon("arrow")}</button>`;
 function today(docs) {
-	const hour = new Date().getHours(),
+	const hour = Number(
+			new Intl.DateTimeFormat("en-GB", {
+				timeZone: state.zone,
+				hour: "2-digit",
+				hourCycle: "h23",
+			}).format(new Date()),
+		),
 		who = state.email
 			.split("@")[0]
 			.split(/[._+-]/)[0]
@@ -362,9 +380,9 @@ function today(docs) {
 	];
 	const section = (k, title, html) =>
 		`<section class="box"><div class="flex spread"><h2>${title}</h2>${jump(k, "View all")}</div>${html}</section>`;
-	return `<section class="banner">${art}<div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${e(who.charAt(0).toUpperCase() + who.slice(1))}<em>.</em></h1><div class="flex">${add}${docs.length ? jump("Ask", icon("spark") + "Ask archive", "glass") : button("sample", "Try a sample", "glass")}</div></section>
+	return `<section class="banner">${art}<div class="eyebrow">${new Date().toLocaleDateString(undefined, { timeZone: state.zone, weekday: "long", month: "long", day: "numeric" })}</div><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${e(who.charAt(0).toUpperCase() + who.slice(1))}<em>.</em></h1><div class="flex">${add}${docs.length ? jump("Ask", icon("spark") + "Ask archive", "glass") : button("sample", "Try a sample", "glass")}</div></section>
  <div class="stats">${stats.map(([k, v, t]) => `<button data-go="${k}" data-stat="yes"><span class="glyph">${icon(k)}</span><span><b>${v}</b>${t}</span>${icon("arrow")}</button>`).join("")}</div>
- <section class="brief flex spread"><div><div class="eyebrow">${icon("Today")} Daily briefing</div><div class="flex">${button("dueTasks", overdue + " overdue", "flat", "overdue") + button("dueTasks", due + " due today", "flat", "today")}${jump("Flashcards", cards.length + (cards.length === 1 ? " card due" : " cards due"))}${pending.length ? button("inbox", pending.length + " to review", "flat") : ""}</div></div>${jump("Studio", icon("Studio") + "Study Studio", "primary")}</section>
+ <section class="brief flex spread"><div><div class="eyebrow">${icon("Today")} Daily briefing</div><div class="flex">${button("dueTasks", overdue + " overdue", "flat", "overdue") + button("dueTasks", due + " due today", "flat", "today")}${button("dueQueue", cards.length + (cards.length === 1 ? " card due" : " cards due"), "flat")}${pending.length ? button("inbox", pending.length + " to review", "flat") : ""}</div></div>${jump("Studio", icon("Studio") + "Study Studio", "primary")}</section>
  <div class="columns"><div>${section("Library", docs.some((d) => d.body.pinned) ? "Pinned & recent" : "Latest sources", docs.length ? rows(docs.sort(pinsFirst).slice(0, 5)) : empty("Add your first document, link or note to start your library.") + button("ingest", "Choose a source"))}
  ${pending.length ? `<section class="box" id="inbox"><h2>For review</h2>${rows(pending)}</section>` : ""}</div>
  <div>${section("Tasks", "Open tasks", rows(tasks.slice(0, 4), "No open tasks.") + create("task", "New task"))}
@@ -389,7 +407,7 @@ function view() {
 			return (
 				heading(add) +
 				(page === "Timeline" ? studio.timelineTabs() : "") +
-				`<p>${docs.length} of 100 sources · ${docs.length === 100 ? "Switch workspace to add more." : "Search titles, passages, labels and tags."}</p>${page === "Library" && docs.length && !localStorage.hideGuide ? `<div class="flex guide"><strong>Latest · ${e(docs[0].title.slice(0, 38))}</strong>${button("quickAsk", "Ask this source", "", docs[0].id)}${button("quickQuiz", "Start quiz", "", docs[0].id)}${button("guideRead", "Read", "", docs[0].id)}${create("card", "New card")}${button("hideGuide", "Dismiss", "flat")}</div>` : ""}<section class="flex filters"><label class="grow">Search library<input type="search" id="filter"></label>${page === "Timeline" ? '<label>Added since (UTC)<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option><option>png</option><option>jpg</option><option>jpeg</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label><label>Tag<select id="tagFilter"><option value="">Any tag</option>${Array.from(
+				`<p>${docs.length} of 100 sources · ${docs.length === 100 ? "Switch workspace to add more." : "Search titles, passages, labels and tags."}</p>${page === "Library" && docs.length && !localStorage.hideGuide ? `<div class="flex guide"><strong>Latest · ${e(docs[0].title.slice(0, 38))}</strong>${button("quickAsk", "Ask this source", "", docs[0].id)}${button("quickQuiz", "Start quiz", "", docs[0].id)}${button("guideRead", "Read", "", docs[0].id)}${create("card", "New card")}${button("hideGuide", "Dismiss", "flat")}</div>` : ""}<section class="flex filters"><label class="grow">Search library<input type="search" id="filter"></label><button type="button" class="flat filterToggle" aria-expanded="false" data-do="toggleFilters">Filters and sort</button>${page === "Timeline" ? '<label>Added since<input type="date" id="since"></label>' : '<label>Extension<select id="format"><option value="">All sources</option><option>pdf</option><option>docx</option><option>csv</option><option>txt</option><option>md</option><option>png</option><option>jpg</option><option>jpeg</option></select></label>'}<label class="check"><input type="checkbox" id="pinned"> Pinned only</label><label>Tag<select id="tagFilter"><option value="">Any tag</option>${Array.from(
 					new Set(docs.flatMap((x) => x.body.tags || [])),
 				)
 					.map((t) => `<option>${e(t)}</option>`)
@@ -438,7 +456,7 @@ function view() {
 					? button("bulk", "Confirm selected", "", "yes") +
 						button("bulk", "Dismiss selected", "", "no")
 					: "") +
-				rows(list("task").filter(taskMatches).sort(byDate), "No tasks here.")
+				`<div class="filters"><label>Search tasks<input type="search" id="taskQuery"></label></div><div id="taskRows">${taskRows("")}</div>`
 			);
 		case "Collections":
 			return (
@@ -461,8 +479,9 @@ function view() {
 				(card
 					? `<section class="box study deck"><div class="eyebrow">Review queue · ${due.length} left</div><h2>${e(card.title)}</h2><details><summary>Reveal answer</summary><p>${e(card.body)}</p><div class="flex">${button("update", "Again · " + day(1), "", card.id + "|again")}${button("update", "Easy · " + day(Math.min(180, (card.interval || 2) * 2)), "primary", card.id + "|easy")}</div></details></section>`
 					: empty("No cards due for review.")) +
-				"<h2>All cards</h2>" +
-				rows(list("card"), "Create a card to begin reviewing.")
+				'<h2>Manage cards</h2><label class="check"><input type="checkbox" id="reviewOnly"> Due only</label><div id="managedCards">' +
+				rows(list("card"), "Create a card to begin reviewing.") +
+				"</div>"
 			);
 		}
 		case "Settings":
@@ -478,8 +497,8 @@ function view() {
 						return `<div class="service flex spread ${connected ? "connected" : ""}"><p><strong>Google ${name}</strong> · ${connected ? "Connected" : "Not connected"}</p><div class="flex">${connected ? button("google-list", service === "drive" ? "Browse Drive" : "View Calendar", "", service) + button("google-disconnect", "Disconnect", "", service) : button("google-connect", "Connect " + name, "", service)}</div></div>`;
 					})
 					.join("")}</section>` +
-				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}${button("motion", localStorage.motion === "off" ? "Enable motion" : "Reduce motion")}${button("help", "Keyboard shortcuts")}</div></section><section><h2>Workspace</h2>${spaces()}${form("switch", field("workspace", "New workspace name", "text", 60), "Create workspace")}</section>${settings()}<section><h2>Privacy</h2>${empty("Plain text backup · " + e(summary(state.items)) + ". Excludes originals, Trash, public links and account credentials. Keep private.")}${button("export", "Export JSON")}</section>
-				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to import documents and preferences.") : empty("Preview a backup before import. Preferences require approval.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
+				`<section><h2>${e(state.email)}</h2><div class="flex">${button("logout", "Sign out")}${button("theme", "Toggle theme")}${button("motion", localStorage.motion === "off" ? "Enable motion" : "Reduce motion")}${button("help", "Keyboard shortcuts")}</div></section><section><h2>Workspace</h2>${spaces()}${form("switch", field("workspace", "New workspace name", "text", 60), "Create workspace")}</section>${settings()}<section><h2>Privacy</h2>${empty("Plain text backup · " + e(summary(state.items)) + ". Excludes original files, Trash, public links and account credentials. Restore supports 2,000 items, up to 32 MiB expanded and 4.3 MB in transit. Keep private.")}${button("export", "Export JSON")}</section>
+				<section><h2>Import</h2>${state.items.length ? empty("Open an empty workspace to restore your backup.") : empty("Preview a backup before import. Preferences require approval.") + form("restore", '<label>RecallOS export<input type="file" name="file" required accept=".json"></label>', "Import JSON")}</section>
 				<section><h2>Delete account</h2>${form("purge", field("email", "Type your email to delete all workspaces permanently", "email", 254), "Delete account")}</section></div>`
 			);
 	}
@@ -488,7 +507,7 @@ function render() {
 	modal.close();
 	root.innerHTML = !state.email
 		? auth()
-		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${navRail()}<footer>${button("help", icon("More") + "Shortcuts", "flat")}</footer></nav><div><header><div class="grow">${button("settings", icon("Collections") + e(state.workspace), "flat workspace")}</div>${headerTools()}<div class="flex">${button("palette", icon("Search") + '<span class="desktop">Quick find</span><kbd>Ctrl K</kbd>', "quick", "", "Quick find Ctrl K")}${button("focus", icon("focus"), "flat desktop", "", "Toggle focus mode")}${theme}${button("profile", e(state.email.charAt(0).toUpperCase()), "avatar", "", "Account settings")}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Library", "Ask", "Studio", "More"].map(go).join("")}</nav></div>`;
+		: `<div class="shell"><nav class="rail" aria-label="Archive">${brand}${navRail()}<footer>${button("help", icon("More") + "Shortcuts", "flat")}</footer></nav><div><header><div class="grow">${button("settings", icon("Collections") + e(state.workspace), "flat workspace")}</div>${headerTools()}<div class="flex">${button("palette", icon("Search") + '<span class="desktop">Quick find</span><kbd>Ctrl K</kbd>', "quick", "", "Quick find Ctrl K")}${button("focus", icon("focus"), "flat desktop", "", "Toggle focus mode")}${theme}${button("profile", e(state.email.charAt(0).toUpperCase()), "avatar", "", "Account settings")}</div></header><main id="main" tabindex="-1" class="content"><div class="alert" role="alert"></div>${childNav()}${view()}</main></div><nav class="mobile" aria-label="Mobile">${["Today", "Library", "Ask", "Studio", "More"].map(go).join("")}</nav></div>`;
 	document.title = (state.email ? page : "Personal archive") + " · RecallOS";
 	if ($("#results")) $("#results").innerHTML = sources();
 	setTheme();
@@ -673,7 +692,7 @@ async function indexFiles(files, force) {
 		}
 	}
 }
-function source(tab = "file") {
+function source(tab = "file", revision = "") {
 	if (list("doc").length >= 100)
 		return show(
 			"100 of 100 sources",
@@ -689,7 +708,15 @@ function source(tab = "file") {
 		),
 		note: form(
 			"ingest",
-			field("title", "Title") + area("text", "Note", 200000),
+			field("title", "Title") +
+				(revision
+					? ""
+					: '<details><summary>Insert a note template</summary><div class="flex">' +
+						["Research", "Meeting", "Reading"]
+							.map((k) => button("insertTemplate", k, "", k))
+							.join("") +
+						"</div></details>") +
+				area("text", "Note", 200000),
 			"Save note",
 		),
 		url: form(
@@ -707,7 +734,9 @@ function source(tab = "file") {
 				)
 				.join("") +
 			"</div>" +
-			forms[tab],
+			(revision
+				? forms[tab].replace("<form ", `<form data-revision="${e(revision)}" `)
+				: forms[tab]),
 	);
 }
 function createDialog(kind) {
@@ -776,6 +805,10 @@ function palette() {
 				.map(go)
 				.join("") +
 			button("ingest", "Add source") +
+			[...recentQueries]
+				.reverse()
+				.map((q) => button("recent", "Recent · " + e(q), "", q))
+				.join("") +
 			button("theme", "Toggle theme") +
 			button("focus", "Toggle focus mode") +
 			button("help", "Keyboard shortcuts") +
@@ -788,10 +821,13 @@ function palette() {
 }
 async function api(action, data = {}) {
 	const generation = epoch;
+	const payload = await requestBody({ ...data, action });
+	if (generation !== epoch) throw Error("Session changed.");
 	const res = await fetch("/api", {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
+			...(payload.compressed ? { "X-Recall-Compression": "gzip" } : {}),
 			...(state.spaceId
 				? {
 						"X-Recall-Space": state.spaceId,
@@ -801,7 +837,7 @@ async function api(action, data = {}) {
 					}
 				: {}),
 		},
-		body: JSON.stringify({ ...data, action }),
+		body: payload.body,
 		signal: AbortSignal.timeout(60000),
 	}).catch(() => {
 		throw Error(
@@ -856,6 +892,8 @@ async function googleAction(action, id) {
 		if (action === "google-import") {
 			state = data;
 			page = "Library";
+			route();
+			send("change");
 			render();
 			return;
 		}
@@ -890,7 +928,11 @@ async function run(action, data = {}) {
 	busy = true;
 	const notice = $(modal.open ? "dialog [role=status]" : ".notice");
 	notice.textContent =
-		action === "ingest" ? "Reading and indexing source…" : "Working…";
+		action === "ingest"
+			? "Reading and indexing source…"
+			: action === "restore"
+				? "Validating and restoring workspace…"
+				: "Saving…";
 	const active = modal.open
 		? modal
 		: document.querySelector("form[data-action='" + action + "']");
@@ -907,6 +949,7 @@ async function run(action, data = {}) {
 			(el) => [el.id, el.value, el.checked],
 		);
 		const previous = current;
+		const requestedPage = page;
 		const scroll = scrollY;
 		const result = await api(action, data);
 		if (action === "logout" || action === "purge") {
@@ -914,9 +957,18 @@ async function run(action, data = {}) {
 			clearViews(true);
 			return;
 		}
-		if (action === "ask" || (action === "ingest" && data.text)) {
+		if (
+			(action === "ask" && active?.matches("form[data-action=ask]")) ||
+			(action === "ingest" && data.text && active?.querySelector("[name=text]"))
+		) {
 			saveSerial++;
-			sessionStorage.removeItem(draftID(action === "ask" ? "ask" : "note"));
+			sessionStorage.removeItem(
+				draftID(
+					draftName(
+						active?.matches("form") ? active : active?.querySelector("form"),
+					) || (action === "ask" ? "ask" : "note"),
+				),
+			);
 		}
 		if (action !== "state") send("change");
 		if (action === "share") {
@@ -945,7 +997,11 @@ async function run(action, data = {}) {
 				signup = false;
 				document.body.classList.remove("focus");
 			}
-			if (action === "ingest" || action === "restore") page = "Library";
+			if (
+				(action === "ingest" || action === "restore") &&
+				page === requestedPage
+			)
+				page = "Library";
 		}
 		if (action === "add" && data.kind === "card" && page === "Ask") {
 			current = previous;
@@ -960,6 +1016,12 @@ async function run(action, data = {}) {
 			studio.resetNotes();
 		}
 		if (action === "add") taskFilter = "all";
+		if (action === "switch") {
+			positions.clear();
+			recentQueries.clear();
+			taskFilter = "all";
+			limit = 35;
+		}
 		if (
 			action === "state" &&
 			state.email &&
@@ -976,6 +1038,14 @@ async function run(action, data = {}) {
 			);
 		render();
 		if (action === "state") {
+			if (state.email && history.state?.space === state.spaceId) {
+				restorePosition();
+				if (history.state.doc && find(history.state.doc)) {
+					popping = true;
+					studio.read(find(history.state.doc), history.state.ordinal);
+					popping = false;
+				}
+			}
 			tokenFlow();
 			if (
 				!state.email &&
@@ -987,10 +1057,14 @@ async function run(action, data = {}) {
 					button("offlineClear", "Clear offline copies"),
 				);
 		}
-		if (action === "remove" && state.trash.length)
+		if (
+			(action === "remove" || (action === "batch" && !data.accept)) &&
+			state.trash.length
+		)
 			$(".notice").innerHTML =
 				"Moved to Trash " + button("recover", "Undo", "", state.trash[0].id);
-		else if (state.email) $(".notice").textContent = "";
+		else if (state.email && $(".notice").textContent.endsWith("…"))
+			$(".notice").textContent = "";
 
 		if (["remove", "pin", "update", "edit_task"].includes(action)) {
 			for (const [key, value, checked] of filters) {
@@ -1001,13 +1075,20 @@ async function run(action, data = {}) {
 				}
 			}
 			if ($("#results")) $("#results").innerHTML = sources();
+			if ($("#taskQuery"))
+				$("#taskRows").innerHTML = taskRows($("#taskQuery").value);
 			window.scrollTo(0, scroll);
 		}
-		if (action === "ask")
+		if (action === "ask" && $(".content [aria-live]"))
 			$(".content [aria-live]").scrollIntoView({ block: "start" });
 	} catch (err) {
 		notice.textContent = "";
-		if (action === "state" && !state.email && !navigator.onLine) {
+		if (
+			action === "state" &&
+			!state.email &&
+			(!navigator.onLine ||
+				Object.keys(localStorage).some((k) => k.startsWith("snapshot:")))
+		) {
 			root.innerHTML = auth();
 			problem("Offline. Open a saved copy or reconnect and reload.");
 			return;
@@ -1017,6 +1098,13 @@ async function run(action, data = {}) {
 				'<main id="main" class="content"><div class="box"><h1>Couldn’t load RecallOS</h1><p class="alert" role="alert"></p>' +
 				button("retryState", "Try again", "primary") +
 				"</div></main>";
+		}
+		if (active?.isConnected && ["ask", "ingest"].includes(action)) {
+			const save =
+				active.querySelector("form .primary") ||
+				active.querySelector(".primary");
+			if (save)
+				save.textContent = action === "ask" ? "Retry question" : "Retry save";
 		}
 		problem(err.message);
 	} finally {
@@ -1048,8 +1136,25 @@ document.addEventListener("submit", async (ev) => {
 		}
 	}
 	if (["signup", "login"].includes(action)) data.remember = !!data.remember;
-	if (action === "switch" && state.spaces.includes(data.workspace.trim()))
+	if (
+		action === "switch" &&
+		state.spaces.some(
+			(n) => n.toLowerCase() === data.workspace.trim().toLowerCase(),
+		)
+	)
 		return problem("Workspace already exists. Choose it from the list.");
+	if (
+		action === "switch" &&
+		state.spaces.some(
+			(n) =>
+				near(n, data.workspace) &&
+				n.toLowerCase() !== data.workspace.trim().toLowerCase(),
+		) &&
+		!confirm(
+			"A similar workspace already exists. Create this separate workspace?",
+		)
+	)
+		return;
 	if (action === "organize")
 		data.tags = data.tags
 			.split(",")
@@ -1063,8 +1168,10 @@ document.addEventListener("submit", async (ev) => {
 		);
 	if (studio.submit(action, data)) return;
 	if (action === "restore") {
-		if (data.file.size > 4299000)
-			return problem("Choose a smaller export, up to 4.2 MB.");
+		if (data.file.size > 32 * 1024 * 1024)
+			return problem(
+				"Choose an export up to 32 MiB. Larger restores require administrator assistance.",
+			);
 		try {
 			const parsed = JSON.parse(await data.file.text());
 			if (!Array.isArray(parsed.items))
@@ -1134,13 +1241,20 @@ document.addEventListener("click", (ev) => {
 	}
 	const target = ev.target.closest("button");
 	if (!target) return;
-	if (busy && !["theme", "focus", "passwordEye"].includes(target.dataset.do)) {
+	if (
+		busy &&
+		!["theme", "focus", "passwordEye", "help", "copyDraft"].includes(
+			target.dataset.do,
+		) &&
+		!(target.dataset.go && !modal.open && state.email)
+	) {
 		problem("Saving… Wait for this change to finish.");
 		return;
 	}
 	const { do: action, id, go } = target.dataset;
 	if (go) {
 		navigate(go);
+		if (go === "Flashcards" && target.dataset.stat) $("#reviewOnly")?.click();
 		if (target.dataset.stat && go === "Tasks") {
 			taskFilter = "open";
 			render();
@@ -1189,8 +1303,11 @@ document.addEventListener("click", (ev) => {
 			run("pin", { id, pinned: !find(id).body.pinned });
 			break;
 		case "filterTasks":
+			snapshot();
 			taskFilter = id;
+			limit = 35;
 			render();
+			restorePosition();
 			document.querySelector(".tabs .selected")?.focus();
 			break;
 		case "edit": {
@@ -1228,6 +1345,7 @@ document.addEventListener("click", (ev) => {
 			break;
 		case "settings":
 			navigate("Settings");
+			if (target.classList.contains("workspace")) $("#spaces")?.focus();
 			break;
 		case "ingest":
 			source();
@@ -1262,7 +1380,7 @@ document.addEventListener("click", (ev) => {
 					find(id)?.kind === "doc"
 						? "Move " +
 								find(id).title +
-								" with notes, scores, related tasks, conversations and connections to Trash? " +
+								" with notes, scores, pending task suggestions, conversations and connections to Trash? " +
 								list("collection").filter((c) => ids(c).includes(id)).length +
 								" collections will lose this member and shared links will be revoked."
 						: "Move this item to Trash?",
@@ -1477,6 +1595,7 @@ document.addEventListener("keydown", (event) => {
 		]?.focus();
 	}
 });
+matchMedia("(prefers-color-scheme:light)").addEventListener("change", setTheme);
 bootExtras();
 setTheme();
 const googleResult = new URL(location.href).searchParams.get("google");
