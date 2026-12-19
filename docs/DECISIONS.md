@@ -1,4 +1,6 @@
-﻿# Decisions • 2026-12-18
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
+# Decisions • 2026-12-18
 
 1. For an offline Windows install without Docker or cloud credentials use Node 26 native TypeScript, strict tsc and vanilla browser modules over Next/React. No bundler or hydration, at the cost of a persistent server. CSS tokens replace Tailwind. Use native controls and textContent instead of Markdown HTML.
 2. Use embedded PGlite and vector extension with parameterized SQL and RLS over a hosted ORM. One process serializes transactions. Local password hashing and session cookies replace Supabase Auth. Keep extracted text only. Small synchronous uploads avoid a separate object service but preclude large files and serverless hosting.

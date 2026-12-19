@@ -1,3 +1,5 @@
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
 # RecallOS • 2026-12-19
 
 F = [2026-12-18-final.txt](test-reports/2026-12-18-final.txt). E = [2026-12-18-eval.txt](test-reports/2026-12-18-eval.txt). TESTED is limited to the named capability. See [limitations](LIMITATIONS.md) and [outstanding suites](TESTING.md).

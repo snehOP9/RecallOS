@@ -1,4 +1,6 @@
-﻿# Threat register • local scope
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
+# Threat register • local scope
 
 Use on a trusted host. Accounts and unencrypted local data are accessible to the machine operator. No external review. Evidence refers to [the final run](test-reports/2026-12-18-final.txt).
 

@@ -1,3 +1,5 @@
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
 # Verification
 
 Run node ci.mjs in a fresh copy with Node 26 and Chrome installed, or use powershell.exe -ExecutionPolicy Bypass -File clean.ps1 from a Windows git working tree. npm ci replaces node_modules in the test copy. Run npm test for tests alone. CI executes lockfile install, audit, strict typecheck, Biome lint at error severity, and Node tests. No compile step. Schema runs per test server. Browser fixtures run on random local ports. See test-reports/2026-12-19-studio.txt for the release run. Earlier logs include failed development attempts. Bootstrap and disk probes are supplemental. See EVAL.md for separate evaluation.

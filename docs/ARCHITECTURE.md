@@ -1,4 +1,6 @@
-﻿# Local system
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
+# Local system
 ```mermaid
 flowchart LR
  Browser -->|same origin JSON| Node

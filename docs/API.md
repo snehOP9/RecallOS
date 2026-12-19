@@ -1,9 +1,11 @@
-﻿# Local HTTP contract
+# RecallOS API
 
-Run node generate.mjs to regenerate the OpenAPI 3.1 document (JSON syntax in YAML) and foreign key diagram from trusted source. GET /, /app.js and /style.css serve the client. GET /share/{token} returns scoped plain text or 404. Keep the path confidential.
+Run `node generate.mjs` after a schema edit. [OpenAPI](openapi.yaml) covers action inputs and common response shapes. Server validation and integration tests define additional constraints.
 
-POST /api expects application/json, exact loopback origin and an action string. signup and login require email and password. They set the session cookie. state returns an empty email for guests. All remaining actions require that cookie. logout revokes it. purge requires matching email and immediately deletes the entire account.
+POST /api expects application/json and the exact origin. Requests use an HTTP-only session cookie. Clients attach X-Recall-Space to guard against implicit workspace switches and X-Recall-Revision for stale-write rejection. Use revision to check for changes and state to load the full workspace. A 409 means refresh and review changes before retrying.
 
-switch opens or creates a workspace. ingest accepts title with text or base64, or url alone. ask saves a question and returns quoted text, hits and preferences. add creates a task, card, preference, link or collection. For edges and collections serialize document UUIDs as a JSON array string in body. update changes task state to open or done, memory to active or pending, edge to active or card grade to easy or again. remove deletes by ID with dependent records. share creates a new seven-day collection path. revoke invalidates it. restore imports document and preference items into an empty workspace.
+Signup and login set an 8-hour or 30-day session. State returns no account when signed out. Forgot and verify use a mail provider. confirmEmail and reset consume single-use tokens. Account security exposes session expirations and verification state. signOthers revokes other sessions. Password and factor changes invalidate existing sessions. Purge requires email confirmation and deletes the account. Logout revokes the current session.
 
-Successful actions return the current state except ask, share, and sign-out or purge. Errors include an error string. See openapi.yaml for field shapes and HTTP codes. Some semantic checks such as valid target documents and matching email are application-level constraints.
+Switch opens or creates a workspace. Ingest accepts text, base64 files, pages or a supported public URL. Ask returns extractive hits with citations. Add creates a task, card, preference, connection or collection. Connections and collection bodies serialize UUID arrays. Update changes allowed states or grades. Remove moves items to Trash. Recover and erase act on Trash identifiers. Share creates a confidential seven-day collection path. Revoke disables the link.
+
+GET /share/{token} returns public selected source text or HTML until expiry or revocation. Keep the path confidential. Restore validates a versioned backup in an empty workspace. Use X-Recall-Compression set to gzip only for compressed restore bodies. See [limits](DATABASE_MIGRATIONS.md) and [configuration](ENVIRONMENT.md).

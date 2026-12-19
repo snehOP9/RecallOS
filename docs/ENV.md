@@ -1,4 +1,6 @@
-﻿# Environment 2026-12-18
+> Historical record from before the audit branch. For current behavior and release gates, see the [QA report](QA_REPORT.md), [runtime settings](ENVIRONMENT.md) and [open checks](KNOWN_LIMITATIONS.md).
+
+# Environment 2026-12-18
 
 v26.13.1
 11.20.0
