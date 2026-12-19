@@ -255,7 +255,6 @@ try {
 	await at("[name=workspace]").fill("Alpine Journal · DEMO");
 	await click("[data-action=switch] button");
 	await at(".workspace:has-text('Alpine')").waitFor();
-	// Simulate third-party list results strictly in this demo browser.
 	await p.route("**/api", async (route) => {
 		const req = route.request().postDataJSON();
 		if (req.action === "state") {

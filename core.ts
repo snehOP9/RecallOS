@@ -103,7 +103,6 @@ export function chunk(text: string, page = 1, size = 500) {
 	return result;
 }
 
-// Only inflate the document part, with a cap independent of ZIP declarations.
 function word(b: Buffer) {
 	const end = b.lastIndexOf(Buffer.from("504b0506", "hex"));
 	guard(end >= 0 && b.readUInt16LE(end + 10) <= 2000, "Unsafe ZIP directory");
@@ -416,8 +415,6 @@ function cosine(v: Int16Array, w: Int16Array) {
 	}
 	return x / Math.sqrt(y * z || 1);
 }
-// PDF text can contain a line break at every visual wrap. Keep the original
-// passage in the citation and select full sentences from a normalized copy.
 function sentences(raw: string) {
 	const text = raw
 		.replace(/(\p{Ll})-\s*\n\s*(\p{Ll})/gu, "$1$2")

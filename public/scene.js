@@ -1,5 +1,4 @@
 "use strict";
-// Draw the scenery at the actual panel size. Motion lives on composited layers.
 (() => {
 	let host;
 	const resize = new ResizeObserver(() => paint());
@@ -274,7 +273,6 @@
 			0.5,
 			h * 0.137,
 		);
-		// foreground silhouettes and a curved shoreline
 		path(shore, [
 			[0, 0.69 * h],
 			[0.4 * w, 0.94 * h],

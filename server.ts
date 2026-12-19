@@ -543,8 +543,6 @@ async function run(
 		})),
 	};
 }
-// Large workspaces can exceed the host's buffered response limit.
-// Slice bytes rather than UTF-16 code units so chunk boundaries preserve Unicode.
 async function sendText(res: ServerResponse, text: string) {
 	if (Buffer.byteLength(text) < 4000000) {
 		res.end(text);
@@ -674,7 +672,6 @@ export async function handlerFor(
 				try {
 					result = await finishGoogle(db, state, code, gConfig());
 				} catch {
-					/* do not expose provider errors or authorization data */
 				}
 				res.statusCode = 303;
 				res.setHeader("Location", "/?google=" + result);
