@@ -8,6 +8,9 @@ import { serve } from "./server.ts";
 import { mailbox } from "./security.ts";
 import { TOTP, Secret } from "otpauth";
 import { readFileSync } from "node:fs";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 let app: Awaited<ReturnType<typeof serve>>;
 before(async () => {
 	app = await serve(0, "memory://");
@@ -15,7 +18,7 @@ before(async () => {
 after(async () => {
 	await app.close();
 });
-function client() {
+function client(server = app) {
 	let cookie = "";
 	const account = {
 		email: randomUUID() + "@example.org",
@@ -25,9 +28,9 @@ function client() {
 		action: string,
 		data: object = {},
 		status = 200,
-		origin = app.url,
+		origin = server.url,
 	) {
-		const r = await fetch(app.url + "/api", {
+		const r = await fetch(server.url + "/api", {
 			method: "POST",
 			headers: { origin, cookie, "content-type": "application/json" },
 			body: JSON.stringify({ action, ...data }),
@@ -188,6 +191,19 @@ test("Apply migration twice to populated legacy schema without replacing records
 		"insert into users(email,digest) values('tester@example.org','legacy'); insert into spaces(owner,name) select id,'Diary' from users; insert into items(space,kind,title,body,status) select id,'task','Preserved','{}','open' from spaces;",
 	);
 	const migration = readFileSync("migration.sql", "utf8");
+	await assert.rejects(
+		db.exec(migration.replace(/commit;\s*$/i, "select 1/0; commit;")),
+		/division by zero/,
+	);
+	await db.exec("rollback");
+	assert.deepEqual(
+		(
+			await db.query(
+				"select column_name from information_schema.columns where table_schema='public' and ((table_name='users' and column_name='factor') or (table_name='spaces' and column_name='draft_key') or table_name='mail_codes')",
+			)
+		).rows,
+		[],
+	);
 	await db.exec(migration);
 	const read = async () =>
 		(
@@ -207,4 +223,69 @@ test("Apply migration twice to populated legacy schema without replacing records
 	assert.ok(before[0].draft_key);
 	await db.exec(migration);
 	assert.deepEqual(await read(), before);
+});
+
+test("A restored snapshot preserves authenticator checks and workspace isolation", async (t) => {
+	const root = await mkdtemp(join(tmpdir(), "recallos-restore-"));
+	const original = join(root, "original"),
+		copy = join(root, "copy");
+	const previous = process.env.RECALL_FACTOR_KEY;
+	t.after(async () => {
+		if (previous === undefined) delete process.env.RECALL_FACTOR_KEY;
+		else process.env.RECALL_FACTOR_KEY = previous;
+		await rm(root, { recursive: true, force: true });
+	});
+	process.env.RECALL_FACTOR_KEY = randomBytes(32).toString("base64");
+	t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+	const source = await serve(0, original);
+	const owner = client(source),
+		other = client(source);
+	const { password } = owner.account;
+	let snapshot: {
+		spaceId: string;
+		draftKey: string;
+		revision: string;
+		items: unknown[];
+	};
+	let totp: TOTP;
+	try {
+		await other.signup();
+		await other.call("ingest", { title: "Separate", text: "Another archive." });
+		await owner.signup();
+		await owner.call("ingest", {
+			title: "Preserved",
+			text: "A mountain archive.",
+		});
+		snapshot = await owner.call("state");
+		const { secret } = await owner.call("factor", { password });
+		totp = new TOTP({ secret });
+		await owner.call("factor", { password, secret, code: totp.generate() });
+		assert.equal((await owner.call("state")).email, "");
+	} finally {
+		await source.close();
+	}
+	await cp(original, copy, { recursive: true });
+	const restored = await serve(0, copy);
+	try {
+		await restored.db.exec(readFileSync("migration.sql", "utf8"));
+		const { call } = client(restored);
+		await call("login", owner.account, 401);
+		t.mock.timers.tick(30000);
+		const credentials = { ...owner.account, code: totp.generate() };
+		const after = await call("login", credentials);
+		assert.equal(after.spaceId, snapshot.spaceId);
+		assert.ok(snapshot.draftKey && after.draftKey === snapshot.draftKey);
+		assert.equal(after.revision, snapshot.revision);
+		assert.deepEqual(after.items, snapshot.items);
+		assert.equal((await call("security")).enabled, true);
+		await call("logout");
+		await call("login", credentials, 401);
+		const separate = await call("login", other.account);
+		assert.deepEqual(
+			separate.items.map((row: { title: string }) => row.title),
+			["Separate"],
+		);
+	} finally {
+		await restored.close();
+	}
 });

@@ -24,6 +24,7 @@ Windows, Node 26.13.1, local PGlite and Chrome with synthetic data. The earlier 
 
 | Command | Outcome |
 | --- | --- |
+| `npm run check` on 2026-12-26 | Type checking and lint passed. All 56 tests passed with no skips, including [migration rollback and authenticator recovery after a local snapshot restore](DATABASE_MIGRATIONS.md). The three-engine mobile walkthrough and [Chrome keyboard checks](ACCESSIBILITY_REPORT.md) also passed. Hosted restore remains open. |
 | `node ci.mjs` | [Clean install, assets, npm audit, type check, Biome and 55 tests](test-reports/audit-ci.txt). 55 passed, 0 failed, 0 cancelled, 0 skipped. No known npm audit vulnerabilities. npm warned about the optional Tesseract funding script. OCR passed. |
 | `node acceptance.mjs` | [Touch, accessibility, calendar, sign-out and account-boundary checks](test-reports/acceptance.txt) passed. |
 | `node interruption.mjs` | [Offline retry, dropped response, actual 540-task restore and no-JS checks](test-reports/interruption.txt) passed. |

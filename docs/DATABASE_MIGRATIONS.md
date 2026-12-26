@@ -8,7 +8,14 @@ The baseline is f34fafa. Clean local databases use schema.sql through db.ts. Hos
 2. On a disposable clone apply migration.sql using a client with stop-on-error. It runs within a transaction. Run it twice. Confirm stable draft keys, identical counts and timezone defaults. Verify grants, row isolation, login, revision checks, import and rollback before requesting release.
 3. For an approved production window use the same migration only after backup verification. Never run preview-db.mjs against the production schema. Verify again before opening writes.
 
-recovery.test.ts creates the pre-change schema prefix, inserts a legacy account, space and task, applies the migration twice and checks the preserved task, zone, verification flag and stable key. The suite also runs a clean schema and exercises bad-import rollback. No production upgrade was executed.
+## Local recovery rehearsal
+
+Run `node --test recovery.test.ts` from the repository root. The tests use synthetic accounts and temporary PGlite databases.
+
+1. The migration test creates a legacy account, space and task. It injects a SQL error immediately before commit, rolls back and checks that the factor column, draft key column and mail codes table are absent. It then applies the original migration twice and checks the task, time zone, verification flag and draft key.
+2. The snapshot test creates two accounts with separate documents and enrolls one in authenticator sign-in. It closes the database, copies its directory and starts the app on the copy with the same encryption key. After reapplying the migration, it checks that the app rejects password-only login and code reuse, accepts a fresh code and preserves the workspace ID, revision, draft key and documents. The other account sees only its own document.
+
+Before release, repeat the restore on an isolated hosted database branch. Verify the actual database role and grants, key configuration and reconciliation of writes made after the snapshot. The local tests do not exercise those operations.
 
 ## Recovery and rollback
 
