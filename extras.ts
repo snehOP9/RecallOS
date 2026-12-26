@@ -1,13 +1,28 @@
-﻿import type { Transaction } from "@electric-sql/pglite";
+import type { Transaction } from "@electric-sql/pglite";
 import { hash, Fault } from "./db.ts";
-export function due(line: string, source: string, now = new Date()) {
-	const anchor =
-		source.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ?? now.toISOString().slice(0, 10);
-	const explicit = line.match(/\b(?:by|due)\s+(\d{4}-\d\d-\d\d)/i);
-	if (explicit) return explicit[1];
+export function due(
+	line: string,
+	source: string,
+	now = new Date(),
+	zone = "UTC",
+) {
+	const local = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(
+		now,
+	);
+	const anchor = source.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ?? local;
+	const explicit = line.match(/\b(?:by|due(?: on)?)\s+(\d{4}-\d\d-\d\d)/i);
+	if (explicit) {
+		const d = new Date(explicit[1] + "T00:00Z");
+		return Number.isFinite(+d) && d.toISOString().startsWith(explicit[1])
+			? explicit[1]
+			: "";
+	}
+	if (/\b(?:by|due) today\b/i.test(line)) return local;
+	if (/\b(?:by|due) tomorrow\b/i.test(line))
+		return new Date(Date.parse(local) + 86400000).toISOString().slice(0, 10);
 	const weekday = line
 		.match(
-			/\bby (sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i,
+			/\b(?:by|due(?: on)?) (sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i,
 		)?.[1]
 		?.toLowerCase();
 	if (!weekday) return "";

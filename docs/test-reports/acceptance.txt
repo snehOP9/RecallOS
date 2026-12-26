@@ -1,0 +1,6 @@
+﻿PASS AU04 ON03 touch, keyboard, auth controls [ [ 0, 424.5 ], [ 0, 536.5 ] ]
+PASS RS01 NV03 touch hit testing and nine More routes at 360 and 390
+PASS AU01 FT04 FT05 cancel, bulk confirmation in another tab, independent tasks, undo
+PASS FT07 UI02 next review matches four local calendar days 2026-12-23
+PASS FT02 browser account change isolates encrypted draft
+PASS Light axe 13 routes, system palette change, clean console

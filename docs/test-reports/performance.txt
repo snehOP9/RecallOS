@@ -1,0 +1,3 @@
+﻿Local Chromium run 1 {"ttfb":11.2,"initialBytes":229458,"sampleClickToRow":693.016,"searchMs":16.9,"lcp":null,"cls":0,"longestEventMs":1296,"initialScriptMs":8.175,"heapBytes":4779288}
+Local Chromium run 2 {"ttfb":3.3,"initialBytes":229458,"sampleClickToRow":66.494,"searchMs":4.9,"lcp":324,"cls":0,"longestEventMs":56,"initialScriptMs":6.377,"heapBytes":5030964}
+Local Chromium run 3 {"ttfb":2.6,"initialBytes":229458,"sampleClickToRow":68.016,"searchMs":4,"lcp":176,"cls":0,"longestEventMs":16,"initialScriptMs":6.075,"heapBytes":5107356}

@@ -147,7 +147,8 @@ test("E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and 
 			await click("dialog form button.primary");
 			await at('.row:has-text("' + file.name + '")').waitFor();
 		}
-		await nav("Search");
+		await page.keyboard.press("/");
+		assert.equal(await page.locator("#filter:focus").count(), 1);
 		await at("#format").selectOption({ label: "csv" });
 		await at("#filter").fill("Aurora");
 		await click("#results [data-do=open]");
@@ -221,7 +222,8 @@ test("E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and 
 			await click("[data-do=motion]");
 			await click("header .tone");
 			await page.reload();
-			await at(".banner").waitFor();
+			await at(".settings").waitFor();
+			assert.equal(new URL(page.url()).hash, "#Settings");
 			assert.equal(
 				await page.evaluate(
 					() =>

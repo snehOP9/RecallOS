@@ -1,0 +1,6 @@
+﻿npm.cmd : Checked 30 files in 53ms. No fixes applied.
+Navigation ms 345.5
+ℹ pass 41
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 76715.178

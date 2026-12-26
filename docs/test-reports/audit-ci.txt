@@ -1,0 +1,144 @@
+win32 v26.13.1 Chrome via Playwright Other outstanding checks are listed in docs/QA_REPORT.md
+npm ci
+
+> recallos@1.0.0 postinstall
+> node assets.mjs
+
+
+added 62 packages, and audited 63 packages in 9s
+
+14 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+Exit 0
+npm audit
+found 0 vulnerabilities
+
+Exit 0
+npm run check
+
+> recallos@1.0.0 check
+> tsc && biome lint --diagnostic-level=error . && npm test
+
+
+> recallos@1.0.0 test
+> node --test --test-concurrency=1 *.test.ts
+
+✔ AUT invalid password, CSRF, revoked session, deletion confirmation and cascade (3849.0055ms)
+✔ ISO document, conversation, memory and workspace isolation incl direct restricted role (613.3652ms)
+✔ ING concurrent duplicate, version, SSRF, citation and purge history (260.4512ms)
+✔ MEM preference consent and deletion, TSK and GRF review, FLC schedule (374.0291ms)
+✔ AUT expired session and RATE authentication cap (817.2398ms)
+✔ AU01 AU03 AU04 FT01 FT02 NV01 NV02 AX01 PF01 PF03 session, delayed save, offline, protected drafts, back and logout (33997.1034ms)
+Navigation metrics {
+  cls: 0,
+  lcp: 2144,
+  ttfb: 4.0999999940395355,
+  transfer: 256410,
+  duration: 133
+}
+Width 320 []
+Width 360 []
+Width 360 []
+Width 375 []
+Width 390 []
+Width 412 []
+Width 430 []
+Width 768 []
+Width 844 []
+Width 1024 []
+Width 1280 []
+Width 1366 []
+Width 1440 []
+Width 1920 []
+Width 720 []
+Layout scale [[0,0,844,5.5],[1,1,844,6.0999999940395355],[10,10,2155,10.900000005960464],[100,35,6174,15.900000005960464],[500,35,6174,19.299999997019768],[1000,35,6174,22.399999991059303],[510,35,11055]]
+✔ RS01 RS02 RS03 UI03 ON03 PF02 synthetic layout and scale (11626.1127ms)
+Signup []
+Navigation ms 325.20000000298023
+Today dark []
+Today []
+Library []
+Ask []
+Studio []
+Tasks []
+Notebook []
+Collections []
+Timeline []
+Constellation []
+Planner []
+Flashcards []
+Memory []
+Settings []
+▶ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe
+  ✔ E2E-10 reduced motion (2.2331ms)
+  ✔ E2E-02 DOCX CSV filter to passage, XSS (1519.0126ms)
+  ✔ Pinned sources persist, filter and open from Quick Find (568.3044ms)
+  ✔ E2E-04 task confirmation and completion (267.9589ms)
+  ✔ Edit, reopen and filter a completed task (374.5004ms)
+  ✔ Due queue advances after rating a card (249.7731ms)
+  ✔ Dark themes and motion preference survive a reload (397.1808ms)
+  ✔ E2E-06 collection private window and revocation (730.3905ms)
+  ✔ Export and import documents (649.6675ms)
+✔ E2E-01 Chromium PDF to cited answer and erasure, shell widths, themes and axe (14830.1158ms)
+✔ ING-1 parser and retrieval preserve page 84 of 100 (1322.6467ms)
+✔ ING-2,6 reject corrupt and disguised PDFs (5.5042ms)
+✔ ING-3 reject 10000-entry ZIP and nested archives (77.1305ms)
+✔ Word heading and inline formatting (10.5338ms)
+✔ CHK-1,2 nested paths, continuous input and token limit (3.9038ms)
+✔ CHK-3 CSV headers repeat (7.937ms)
+✔ UPL reject binary, path, invalid UTF-8, oversized input (0.7006ms)
+✔ SSRF reject non-public addresses, nonstandard ports, credentials, mixed DNS (22.0459ms)
+✔ INJ literal source data across 56 document and HTML pairs (19.6885ms)
+✔ Conflicting sources remain visible with separate citations (0.9077ms)
+✔ AI-3 absent topic has no evidence (0.3129ms)
+✔ SSRF pinned lookup, redirect recheck, response cap and deadline (41.0162ms)
+✔ Google API flow rejects replay and imports a selected source with scoped consent (3358.9229ms)
+✔ Google OAuth uses random state, PKCE, and only the selected read-only scope (6.2638ms)
+✔ Google token exchange checks granted scope and does not accept a denied permission (39.3885ms)
+✔ OAuth tokens are encrypted with random nonces and authenticated (1.7346ms)
+✔ Settings shows saved Google connection separately for each service (7157.5361ms)
+✔ OAuth state is single use, linked to the session and stores encrypted refresh tokens (3702.7157ms)
+✔ FT07 local deadlines in India, UTC and US daylight saving boundaries (29.821ms)
+✔ AU03 FT03 CP01 CP03 migration, stale writes, broken imports, compressed backups, source cap and public metadata (4592.4493ms)
+Input contrast ember 6.016327392099411
+Input contrast glacier 5.704627512728174
+✔ NV02–05 FT04–09 UI01–03 RS01–03 AX01–03 PF02 CP01–02 ON01–02 rendered journeys (13125.2347ms)
+✔ Encrypted snapshot survives offline reload, rejects a wrong passphrase and clears on demand (11382.0241ms)
+after purge items 0
+after purge users 0
+after purge sessions 0
+after purge spaces 0
+✔ Local disk archive survives server restart and purge removes every row (6501.3805ms)
+✔ Provider configuration stays bound to the deployment origin (2.9757ms)
+✔ Recovery key rotation, hashed storage, expiration, second factor and single use (4163.8398ms)
+✔ Reader bookmarks stay private, scoped and recoverable through backups (2604.5699ms)
+✔ Plan a week, export calendar, focus, resume reading and recover without email (11568.3414ms)
+✔ Paper overviews join wrapped lines, keep citations and skip bibliography (11.6379ms)
+✔ Reader journey with a scanned PDF, image, multi-file upload, comparison and study card (10296.5432ms)
+✔ AU02 migration preserves old accounts, verification, reset, expiry and session invalidation (3515.144ms)
+✔ FT03 FT04 FT05 FT07 FT08 restore graph, tasks, chats, private links and reversible deletion (2544.5916ms)
+✔ AU02 two factor challenge, wrong code, single use emergency code (2792.3291ms)
+✔ Apply migration twice to populated legacy schema without replacing records (1849.6564ms)
+✔ TSK-1 Friday relative to dated note (26.7491ms)
+✔ SHR and IMP scoped text, revoked and expired links, restore and pending consent (2883.6308ms)
+✔ Large workspaces stream complete Unicode text across response boundaries (3479.8657ms)
+✔ Source notes and scores are scoped, idempotent, restorable and private when shared (2737.7229ms)
+✔ Study Studio, notes, passage navigation, history, decision search and version changes (17692.1752ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 199754.7707
+Checked 41 files in 59ms. No fixes applied.
+
+Exit 0

@@ -115,13 +115,17 @@ const studio = (() => {
 	}
 	function notebookRows() {
 		const entries = matches();
+		if ($("[data-do=markdown]"))
+			$("[data-do=markdown]").textContent =
+				"Export matching (" + entries.length + ")";
 		return entries.length
 			? entries
+					.slice(0, limit)
 					.map(
 						(n) =>
-							`<article class="box clipping"><div class="flex spread"><span class="eyebrow">${e(n.tag)}</span><small>${date(n.saved)}</small></div><blockquote>${e(n.quote)}</blockquote>${n.comment ? `<p>${e(n.comment)}</p>` : ""}<div class="flex spread">${button("passage", icon("doc") + e(n.doc.title) + " · Page " + n.doc.body.chunks[n.ordinal].page, "chip", n.doc.id + "|" + n.ordinal)}<div class="flex">${button("editNote", icon("edit"), "flat", n.doc.id + "|" + n.id, "Edit note")}${button("noteCard", icon("Flashcards"), "flat", n.doc.id + "|" + n.id, "Make flashcard")}${button("unclip", icon("bin"), "danger flat", n.doc.id + "|" + n.id, "Delete note")}</div></div></article>`,
+							`<article class="box clipping"><div class="flex spread"><span class="eyebrow">${e(n.tag)}</span><small>${date(n.saved)}</small></div><blockquote>${e(n.quote)}</blockquote>${n.comment ? `<p>${e(n.comment)}</p>` : ""}<div class="flex spread">${button("passage", icon("doc") + e(n.doc.title) + " · Page " + n.doc.body.chunks[n.ordinal].page, "chip", n.doc.id + "|" + n.ordinal)}<div class="flex">${button("editNote", icon("edit"), "flat", n.doc.id + "|" + n.id, "Edit note")}${button("noteCard", icon("Flashcards"), "flat", n.doc.id + "|" + n.id, "Make flashcard")}${button("unclip", icon("bin"), "danger flat", n.doc.id + "|" + n.id, "Delete note from " + n.doc.title)}</div></div></article>`,
 					)
-					.join("")
+					.join("") + moreRows(entries.length)
 			: empty(
 					filter || tag
 						? "No notes match your filters."
@@ -129,7 +133,7 @@ const studio = (() => {
 				);
 	}
 	function notebook() {
-		return `<div class="heading flex spread"><h1>${icon("Notebook")}Notebook</h1>${button("markdown", "Export Markdown", "primary")}</div><div class="filters flex"><label class="grow">Search notes, passages and sources<input id="noteQuery" type="search" value="${e(filter)}"></label><label>Label<select id="noteTag"><option value="">All labels</option>${tags.map((t) => `<option ${t === tag ? "selected" : ""}>${t}</option>`).join("")}</select></label>${jump("Library", "Browse sources")}</div><div id="clippings">${notebookRows()}</div>`;
+		return `<div class="heading flex spread"><h1>${icon("Notebook")}Notebook</h1>${button("markdown", "Export matching (" + matches().length + ")", "primary") + button("markdownAll", "Export all (" + notes(list("doc")).length + ")")}</div><div class="filters flex"><label class="grow">Search notes, passages and sources<input id="noteQuery" type="search" value="${e(filter)}"></label><label>Label<select id="noteTag"><option value="">All labels</option>${tags.map((t) => `<option ${t === tag ? "selected" : ""}>${t}</option>`).join("")}</select></label>${jump("Library", "Browse sources")}</div><div id="clippings">${notebookRows()}</div>`;
 	}
 	function noteDialog(doc, ordinal, note) {
 		const c = doc.body.chunks[ordinal];
@@ -147,8 +151,8 @@ const studio = (() => {
 				),
 		);
 	}
-	function markdown() {
-		const entries = matches();
+	function markdown(all = false) {
+		const entries = all ? notes(list("doc")) : matches();
 		if (!entries.length) return problem("No matching notes to export.");
 		const escapeMD = (text) =>
 			text.replace(/[\\\[\]*_<>#\x7e]/g, "\\$&").replace(/[\r\n]+/g, " ");
@@ -159,7 +163,7 @@ const studio = (() => {
 			)
 			.join("\n\n---\n\n");
 		const a = document.createElement("a");
-		a.download = "RecallOS notebook.md";
+		a.download = "RecallOS-" + (all ? "all" : "matching") + "-" + day() + ".md";
 		a.href = URL.createObjectURL(
 			new Blob(["# Research notebook\n\n" + content], {
 				type: "text/markdown",
@@ -170,13 +174,14 @@ const studio = (() => {
 	}
 	function read(doc, i = -1) {
 		if (!doc) return problem("Source unavailable.");
+		rememberReader(doc, i);
 		show(
 			doc.title,
-			`<div class="flex readerActions">${button("askSource", icon("Ask") + "Ask this source", "", doc.id)}${button("explainSource", icon("spark") + "Explain document", "primary", doc.id)}${button("practiceSource", icon("Studio") + "Quiz me", "", doc.id)}${button("paced", "Paced reading", "", doc.id)}</div><div class="flex"><label class="grow">Find in document<input type="search" id="inside" autocomplete="off"></label><label>Jump to passage<select id="jumpPassage">${doc.body.chunks.map((c, j) => `<option value="${j}" ${i === j ? "selected" : ""}>${c.page} · ${j + 1}</option>`).join("")}</select></label></div><small id="readerCount">Select text before saving to keep a shorter quote.</small>` +
+			`<div class="flex readerActions">${button("organize", "Edit source", "", doc.id)}${button("askSource", icon("Ask") + "Ask this source", "", doc.id)}${button("explainSource", icon("spark") + "Explain document", "primary", doc.id)}${button("practiceSource", icon("Studio") + "Quiz me", "", doc.id)}${button("paced", "Paced reading", "", doc.id)}</div><div class="flex"><label class="grow">Find in document<input type="search" id="inside" autocomplete="off"></label><label>Jump to passage<select id="jumpPassage">${doc.body.chunks.map((c, j) => `<option value="${j}" ${i === j ? "selected" : ""}>${c.page} · ${j + 1}</option>`).join("")}</select></label></div><small id="readerCount">Select text before saving to keep a shorter quote.</small>` +
 				doc.body.chunks
 					.map(
 						(c, j) =>
-							`<section id="passage-${j}" class="readerChunk ${j === i ? "passage" : ""}"><div class="flex spread"><h3>Page ${c.page} · Passage ${j + 1}</h3>${button("clip", icon("Notebook") + "Save passage", "flat", doc.id + "|" + j)}</div><p dir="auto">${e(c.text)}</p></section>`,
+							`<section id="passage-${j}" class="readerChunk ${j === i ? "passage" : ""}"><div class="flex spread"><h3>Page ${c.page} · Passage ${j + 1}</h3>${button("bookmark", doc.body.bookmark === j ? "Bookmarked" : "Bookmark", "flat", doc.id + "|" + j, "Bookmark passage " + (j + 1))}${button("clip", icon("Notebook") + "Save passage", "flat", doc.id + "|" + j)}</div><p dir="auto">${e(c.text)}</p></section>`,
 					)
 					.join(""),
 		);
@@ -306,25 +311,27 @@ const studio = (() => {
 			rounds = history(docs),
 			answered = rounds.reduce((n, r) => n + r.total, 0),
 			correct = rounds.reduce((n, r) => n + r.correct, 0);
-		const days = new Set(rounds.map((r) => r.saved.slice(0, 10)));
+		const days = new Map();
+		for (const r of rounds) {
+			const key = localDate(r.saved);
+			days.set(key, (days.get(key) || 0) + 1);
+		}
 		let streak = 0;
 		for (let j = 0; j < days.size + 1; j++) {
-			const day = new Date(Date.now() - 86400000 * j)
-				.toISOString()
-				.slice(0, 10);
-			if (days.has(day)) streak++;
+			const dateLabel = day(-j);
+			if (days.has(dateLabel)) streak++;
 			else if (j) break;
 		}
 		if (!docs.some((d) => d.id === selected)) selected = docs[0]?.id || "";
 		return `<div class="heading flex spread"><h1>${icon("Studio")}Study Studio</h1>${jump("Notebook", "My notebook")}</div>
  <section class="box lab"><div class="labCopy"><div class="eyebrow">${icon("spark")} Active recall</div><h2>Test what stuck.</h2><p>Fill in missing words from your own sources. Check each answer against its original page.</p></div>${graphMark()}</section>
  <div class="columns"><div><section class="box"><h2>Start a session</h2>${docs.length ? form("practice", `<label>Source<select name="doc">${options(docs, selected)}</select></label><div class="flex"><label class="grow">Mode<select name="style"><option value="choice">Multiple choice</option><option value="write" ${mode === "write" ? "selected" : ""}>Type the answer</option></select></label><label class="grow">Questions<select name="count">${[3, 5, 10].map((n) => `<option value="${n}" ${size === n ? "selected" : ""}>Up to ${n}</option>`).join("")}</select></label></div>`, "Start quiz") : empty("Add a document or paste a note to generate questions.") + add}</section>
- <section class="box"><div class="flex spread"><h2>Recent sessions</h2><small>UTC dates</small></div>${
+ <section class="box"><div class="flex spread"><h2>Recent sessions</h2><small>${e(state.zone)} dates</small></div>${
 		rounds
 			.slice(0, 8)
 			.map(
 				(r) =>
-					`<div class="flex roundLine"><div class="grow">${button("practiceSource", e(r.doc.title), "link", r.doc.id)}<small>${e(r.saved.slice(0, 10))}</small></div><progress value="${r.correct}" max="${r.total}" aria-label="Correct answers"></progress><b>${r.correct}/${r.total}</b></div>`,
+					`<div class="flex roundLine"><div class="grow">${button("practiceSource", e(r.doc.title), "link", r.doc.id)}<small>${e(localDate(r.saved))}</small></div><progress value="${r.correct}" max="${r.total}" aria-label="Correct answers"></progress><b>${r.correct}/${r.total}</b></div>`,
 			)
 			.join("") || empty("Finish a quiz to see your results here.")
  }</section></div>
@@ -332,13 +339,19 @@ const studio = (() => {
  <div class="activity" aria-label="Practice days in the last four weeks">${Array.from(
 		{ length: 28 },
 		(_, i) => {
-			const d = new Date(Date.now() - (27 - i) * 86400000)
-				.toISOString()
-				.slice(0, 10);
-			return `<span class="${days.has(d) ? "lit" : ""}" title="${d} · ${days.has(d) ? "Practiced" : "No sessions"}"></span>`;
+			const d = day(i - 27);
+			return `<span class="${days.has(d) ? "lit" : ""}" title="${d}">${days.has(d) ? "✓" : ""}</span>`;
 		},
  ).join("")}</div>
- <p>${streak} day streak · ${rounds.length} session${rounds.length === 1 ? "" : "s"}</p><small>Last four weeks shown. Scores cover the latest 50 sessions per source.</small></section>
+ <details><summary>Daily session counts</summary>${Array.from(
+		{ length: 28 },
+		(_, i) => {
+			const d = day(-i);
+			return `<p>${d} ${e(state.zone)} · ${days.get(d) || 0}</p>`;
+		},
+ ).join(
+		"",
+ )}</details><p>${streak} day streak · ${rounds.length} session${rounds.length === 1 ? "" : "s"}</p><small>Last four weeks shown. Scores cover the latest 50 sessions per source.</small></section>
  <section class="box"><h2>Ready for review</h2><p>${due} flashcard${due === 1 ? "" : "s"} due</p>${jump("Flashcards", "Review cards")}</section></div></div>`;
 	}
 	function stage() {
@@ -417,6 +430,7 @@ const studio = (() => {
 				},
 			});
 			session.saved = true;
+			send("change");
 			if (state === snapshot) {
 				state = result;
 				if (page === "Studio" && !quiz && !modal.open) render();
@@ -533,6 +547,15 @@ const studio = (() => {
 								)
 						: [text];
 				for (const candidate of candidates) {
+					if (
+						timeline === "decisions" &&
+						(/decision trees?/i.test(candidate) ||
+							d.body.dismissed?.includes(ordinal) ||
+							d.body.notes?.some(
+								(n) => n.tag === "Decision" && n.ordinal === ordinal,
+							))
+					)
+						continue;
 					if (!candidate || !key(candidate).includes(query)) continue;
 					if (!groups.has(month)) groups.set(month, []);
 					const offset = Math.max(0, key(candidate).indexOf(query) - 85);
@@ -549,12 +572,31 @@ const studio = (() => {
 		function draw() {
 			let left = limit;
 			events.innerHTML =
+				(timeline === "decisions"
+					? "<h2>Confirmed</h2>" +
+						notes(list("doc"))
+							.filter(
+								(x) =>
+									x.tag === "Decision" &&
+									key(x.quote + " " + x.comment).includes(query),
+							)
+							.map((x) =>
+								button(
+									"passage",
+									e(x.quote) + " · " + e(x.doc.title),
+									"",
+									x.doc.id + "|" + x.ordinal,
+								),
+							)
+							.join("") +
+						"<h2>Suggestions</h2>"
+					: "") +
 				`<p>${total} matching ${timeline === "decisions" ? "sentence" : "passage"}${total === 1 ? "" : "s"}</p>` +
 				Array.from(groups, ([month, items]) => {
 					if (left <= 0) return "";
 					const slice = items.slice(0, left);
 					left -= slice.length;
-					return `<section class="trail"><h2>${month} · ${items.length}</h2>${slice.map(({ d, ordinal, day, snippet }) => `<article class="box"><small>${day} · Page ${d.body.chunks[ordinal].page}</small><h3>${e(d.title)}</h3><p>${query ? highlight(snippet, query) : e(snippet)}</p>${button("passage", "Open evidence", "chip", d.id + "|" + ordinal)}</article>`).join("")}</section>`;
+					return `<section class="trail"><h2>${month} · ${items.length}</h2>${slice.map(({ d, ordinal, day, snippet }) => `<article class="box"><small>${day} · Page ${d.body.chunks[ordinal].page}</small><h3>${e(d.title)}</h3><p>${query ? highlight(snippet, query) : e(snippet)}</p>${button("passage", "Open evidence", "chip", d.id + "|" + ordinal)}${timeline === "decisions" ? button("approveDecision", "Confirm", "", d.id + "|" + ordinal) + button("rejectDecision", "Dismiss", "", d.id + "|" + ordinal, "Dismiss suggestion from " + d.title) : ""}</article>`).join("")}</section>`;
 				}).join("") +
 				(total > limit ? '<button id="moreEvents">Show more</button>' : "");
 			if ($("#moreEvents"))
@@ -648,6 +690,13 @@ const studio = (() => {
 				pace(doc, $("#inside").value ? Number(visible.id.slice(8)) : start);
 				break;
 			}
+			case "approveDecision":
+				noteDialog(doc, Number(ref));
+				$("dialog [name=tag]").value = "Decision";
+				break;
+			case "rejectDecision":
+				run("dismissDecision", { id: docId, ordinal: Number(ref) });
+				break;
 			case "clip":
 				noteDialog(doc, Number(ref));
 				break;
@@ -671,6 +720,9 @@ const studio = (() => {
 			case "unclip":
 				if (confirm("Remove this private note?"))
 					run("unclip", { id: docId, noteId: ref });
+				break;
+			case "markdownAll":
+				markdown(true);
 				break;
 			case "markdown":
 				markdown();

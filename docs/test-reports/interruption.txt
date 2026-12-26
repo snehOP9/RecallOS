@@ -1,0 +1,7 @@
+﻿PASS AU03 same guidance for unused address and wrong password
+Desktop task list height and rows [ 4630, 35 ]
+PASS PF02 NV01 540 restored tasks, paging, Back restores scroll, reload restores Tasks
+PASS FT04 batch dismissal and undo restore all 540 tasks
+PASS PF03 lost response after commit, retained text, stale retry blocked, one source
+PASS PF02 searchable 100-source picker retains selection, scroll height before and after 6550 511
+PASS PF01 JavaScript disabled, static instructions and independent retry
